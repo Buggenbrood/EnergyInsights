@@ -1,0 +1,18 @@
+services:
+  app:
+    build: .
+    image: ${IMAGE:-energymonitor:0.1.0}
+    restart: unless-stopped
+    ports:
+      - "${BIND:-127.0.0.1}:${PORT:-3000}:3000"
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      REPOSITORY: ${REPOSITORY:-Buggenbrood/EnergyInsights}
+      HTTPS_ONLY: ${HTTPS_ONLY:-0}
+      APP_ORIGIN: ${APP_ORIGIN:-}
+    volumes:
+      - localdata:/app/data
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  localdata:

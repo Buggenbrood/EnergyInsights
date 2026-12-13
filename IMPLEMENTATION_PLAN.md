@@ -1,0 +1,1 @@
+1. SQL, Sitzung und Layout. 2. Einrichtung, Messreihen und Vertragskosten. 3. Analysen und Abgleich. 4. Datenaustausch. 5. Sicherung und Betrieb. 6. Build und Browserprüfung. Vor Freigabe alle offenen Punkte in TASKS prüfen.

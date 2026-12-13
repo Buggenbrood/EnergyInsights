@@ -1,1 +1,62 @@
-# EnergyInsights
+# EnergyInsights · EnergyMonitor 0.1.0 · ALPHA
+
+> [!WARNING]
+> **ALPHAVERSION – NUR TEILWEISE GETESTET**
+>
+> Diese Version ist für Tests mit Beispieldaten gedacht. Funktionen fehlen oder sind noch ungetestet. Berechnungen können fehlerhaft sein und Daten können verloren gehen. Bitte verwende die Ergebnisse nicht für verbindliche Abrechnungen.
+>
+> [Teststand und bekannte Einschränkungen](TASKS.md)
+
+EnergyMonitor erfasst Strom-, Gas- und Wasserverbrauch für einen Haushalt und speichert die Daten lokal in SQLite.
+
+## Installation
+
+Aus dem entpackten Projektverzeichnis mit Docker Engine und Compose v2 starten. Alternativ das Repository mit `git clone https://github.com/Buggenbrood/EnergyInsights.git` klonen und mit `cd EnergyInsights` ins Projekt wechseln. Für den ersten Build sind Internetzugang und mehrere GB freier Speicher erforderlich.
+
+```sh
+docker compose up -d
+docker compose ps
+```
+
+http://127.0.0.1:3000 öffnen. Die erste Person mit Zugriff legt das Passwort fest. Bis dahin ausschließlich lokal erreichbar halten. Die Daten liegen im Docker-Volume localdata unter /app/data. Den Compose-Projektnamen beibehalten, auch wenn sich der Verzeichnisname ändert. Kein down -v verwenden. Bei belegtem Port .env.example als .env kopieren und PORT ändern. Für Logs docker compose logs --tail 100 app verwenden. Bei fehlender Schreibberechtigung prüfen, ob der Volume-Eigentümer UID 1000 ist.
+
+Auf Raspberry Pi mit 64-Bit-Linux oder einem NAS mit Compose das gleiche Verfahren nutzen. Für die Ersteinrichtung ggf. SSH-Tunnel zum lokalen Port verwenden. ARM64 und NAS sind noch nicht getestet. Kein Docker-Socket im Container erforderlich.
+
+Alternativ Node 24.22.3 mit npm verwenden. Im Projektordner npm ci, npm run build und npm start -- -H 127.0.0.1 ausführen. Daten liegen dann direkt in ./data. Für Entwicklung npm run dev -- -H 127.0.0.1 verwenden. Nie mehrere Instanzen auf derselben Datenbank betreiben.
+
+## Bedienung
+
+1. Haushalt und Passwort einrichten. Passwort sicher verwahren, es gibt keine Passwortwiederherstellung.
+2. Unter Zähler einen Anfangsstand am Anfangstag eintragen. Strom wird in kWh, Gas und Wasser in m³ erfasst. Unterzähler zählen nur in der Einzelansicht. Bei einem Wechsel den Endstand erfassen, alten Zähler archivieren und neuen mit eigenem Anfangswert anlegen. Archivierte Messwerte bleiben in den Summen. Überlaufgrenze nur für echte Rollenzähler setzen, etwa 100000 bei fünf Stellen.
+3. Über Ablesung einen späteren Stand erfassen. Ein Stand pro Zähler und Kalendertag. Die App interpretiert Stände als Tagesbeginn. Vom 1. Januar bis zum 1. Februar wird die Differenz gleichmäßig auf die 31 Januartage verteilt. Geschätzte und interpolierte Werte fließen ein. Keine Extrapolation fehlender Messungen in der Kostenansicht.
+4. Vertrag für einen Zähler mit festen Grenzen anlegen. Tarifversionen mit einschließlich geltendem Endtag lückenlos eintragen. Folgeversion frühestens am nächsten Tag beginnen. Eine offene Laufzeit ist noch nicht möglich. Für eine vorzeitige Änderung muss die bisherige Version derzeit nach Sicherung manuell mit verkürztem Zeitraum neu erfasst werden.
+5. Arbeitspreis in EUR je Einheit angeben, beispielsweise 0,32 für 32 Cent. Gas wird pro Tarif mit Brennwert und Zustandszahl multipliziert. Wasser enthält zusätzlich Abwasser. Grundpreis wird je Tag anteilig nach realer Monats- oder Jahreslänge berechnet. Gebühren und Bonus fallen am ersten Tarifdatum an. Bei Bruttopreisen die zusätzliche Steuer bei null belassen. Rundung auf Cent erst für die Anzeige. Bei Messlücken fallen bekannte Fixkosten weiter an. Tariflücken ergeben Teilsummen.
+6. Zahlungen einzeln eintragen. Erstattungen werden abgezogen. Für Prognosen geplante und offene Zahlungen bis Vertragsende eintragen. Die einfache Hochrechnung verwendet die bisherigen variablen und fixen Tageskosten einschließlich Einmaleffekten. Nur variable Restkosten variieren um ±15 %. Positiver Saldo aus Zahlungssumme minus Kosten bedeutet Guthaben. Keine verlässliche Gasprognose. Rechnungswerte im gleichen Zeitraum vergleichen. Abweichungen können durch Rundung und Schätzung entstehen.
+7. Einstellungen enthalten die letzten 100 Ablesungsänderungen, Haushaltsdaten, Darstellung und die manuelle GitHub-Abfrage. Nur diese Abfrage braucht im Betrieb Internet. REPOSITORY setzt den Pfad Inhaber/Projekt. Keine automatische Installation.
+8. Dokumente als PDF, JPEG oder PNG bis 5 MiB zuordnen. Dateien werden als SQLite-BLOB gespeichert und nur als Download ausgeliefert. Die Signaturprüfung ersetzt keinen Virenscanner.
+
+## Datenaustausch und API
+
+GET /api liefert den Anmeldestatus oder bei aktiver Sitzung die Haushaltsdaten einschließlich Dokumentmetadaten und der letzten 100 Änderungen. Enthält persönliche Daten. Der JSON-Export ist keine Vollsicherung. GET /api?document=ID lädt eine Datei. GET /api?health ist öffentlich. POST /api erwartet JSON, passenden Origin und das Sitzungscookie, außer bei setup und login. Sitzungen laufen nach zwölf Stunden ab. Aktionen save und delete verwenden key (meters, readings, contracts, tariffs, invoices, payments), optionale row-ID und data gemäß lib/db.ts. Beispiel für einen Import über Einstellungen mit der Zähler-ID aus dem Export:
+
+```json
+[{"meter":1,"date":"2025-04-01","value":"321.5","kind":"Importiert","note":""}]
+```
+
+Maximal 500 Zeilen. Ein Fehler verwirft den gesamten Import. Dezimalwerte im JSON als Zeichenkette mit Punkt schreiben. Vorher sichern.
+
+## Sicherung und Wiederherstellung
+
+Nach dem ersten Seitenaufruf im Compose-Betrieb ./scripts/backup.sh ausführen. Kennung aufbewahren. ./scripts/restore.sh KENNUNG stoppt die App nach Bestätigung, prüft HMAC, SQLite und Schema, sichert den aktuellen Stand und startet wieder. Alle Änderungen seit dem gewählten Stand werden zurückgesetzt. Sitzungen sind aus Sicherungen entfernt. Ohne Docker node scripts/storage.mjs backup und bei gestoppter App node scripts/storage.mjs restore KENNUNG verwenden. Nur vertrauenswürdige lokale Sicherungen verwenden.
+
+Für Ausfallschutz data/backups und separat data/config/backup.key verschlüsselt auf ein anderes Medium kopieren. Im Container beispielsweise docker compose cp app:/app/data/backups /sicherer/externer/pfad verwenden. Der Schlüssel ist für die Prüfung erforderlich. Keine automatische Löschung. Sicherungen können persönliche Dokumente enthalten.
+
+## HTTPS
+
+Nur in einem vertrauenswürdigen Netz betreiben. Einen lokalen Reverse-Proxy mit TLS vor 127.0.0.1:3000 setzen, externen Host beibehalten und Uploads auf 8 MiB begrenzen. HTTPS_ONLY=1 und APP_ORIGIN auf die vollständige externe HTTPS-Adresse ohne abschließenden Schrägstrich setzen, dann docker compose up -d. Im Direktbetrieb dieselben Variablen setzen. Das Cookie wird damit nur über HTTPS gesendet.
+
+## Prüfung und Bilder
+
+npm run check, npm test, npm run build, npx playwright install chromium und node scripts/smoke.mjs. Der Browserlauf startet einen isolierten Produktionsserver auf Port 3976 und erzeugt synthetische Testdaten in einem temporären Verzeichnis. Alternativ CHROMIUM auf einen installierten Chromium-Browser setzen.
+
+[Desktop](docs/dashboard1280.png) · [Smartphone](docs/dashboard375.png)

@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+data/
+*.sqlite*
+.next/
+node_modules/
+*.tsbuildinfo
+!.env.example
+!lib/

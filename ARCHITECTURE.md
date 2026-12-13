@@ -1,0 +1,1 @@
+Next App Router mit Client-Komponenten und JSON-Route. Node 24 bietet SQLite direkt, daher SQL-Migrationen ohne ORM. Eine Instanz, kurze synchrone Transaktionen, Geldrechnung mit decimal.js. Kalendertage in Berlin.

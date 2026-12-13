@@ -1,0 +1,1 @@
+Lokale deutsche Single-User-App für Strom, Gas und Wasser mit Passwort, historischer Kostenrechnung, Prognose, Dokumenten, Sicherung und reproduzierbarem Docker-Betrieb. Abnahme erst nach Tests einschließlich Wiederherstellung und Updates.

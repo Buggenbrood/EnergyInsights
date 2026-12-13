@@ -1,0 +1,164 @@
+import { Data, Row } from "../lib/calc";
+export const media = ["Strom", "Gas", "Wasser"];
+export const labels: Row = {
+  meters: "Zähler",
+  readings: "Ablesung",
+  contracts: "Vertrag",
+  tariffs: "Tarifversion",
+  payments: "Zahlung",
+  invoices: "Abrechnung",
+  home: "Haushalt",
+};
+export const today = () =>
+  new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+type Field = [string, string, (string | string[])?, string?];
+const name: Field = ["name", "Bezeichnung"],
+  number: Field = ["number", "Nummer"],
+  meter: Field = ["meter", "Zähler", "meters"],
+  contract: Field = ["contract", "Vertrag", "contracts"],
+  start: Field = ["start", "Beginn", "date"],
+  end: Field = ["end", "Ende (einschließlich)", "date"],
+  date: Field = ["date", "Datum", "date"],
+  note: Field = ["note", "Notiz (optional)"],
+  zero = "0";
+export const fields: Record<string, Field[]> = {
+  home: [
+    ["name", "Haushaltsname"],
+    ["people", "Personen", "number", "1"],
+    ["area", "Wohnfläche (m²)", "number"],
+    ["budget", "Jahresbudget (€ · 0 deaktiviert)", "number", zero],
+  ],
+  meters: [
+    name,
+    number,
+    ["medium", "Medium", media],
+    start,
+    ["initial", "Anfangsstand", "number"],
+    ["interval", "Ableseintervall (Tage)", "number", "30"],
+    ["role", "Einordnung", ["Hauptzähler", "Unterzähler"]],
+    ["status", "Status", ["Aktiv", "Archiv"]],
+    ["limitValue", "Überlauf bei (0 deaktiviert)", "number", zero],
+    note,
+  ],
+  readings: [
+    meter,
+    date,
+    ["value", "Zählerstand", "number"],
+    [
+      "kind",
+      "Erfassungsart",
+      [
+        "Abgelesen",
+        "Geschätzt",
+        "Versorger",
+        "Importiert",
+        "Automatisch",
+        "Korrigiert",
+      ],
+    ],
+    note,
+  ],
+  contracts: [meter, name, ["provider", "Versorger"], number, start, end],
+  tariffs: [
+    contract,
+    start,
+    end,
+    ["price", "Arbeitspreis €/kWh oder €/m³ Wasser", "number"],
+    ["base", "Grundpreis €", "number", zero],
+    ["unit", "Grundpreis je", ["Monat", "Tag", "Jahr"]],
+    ["heat", "Brennwert Gas (kWh/m³)", "number"],
+    ["factor", "Zustandszahl Gas", "number"],
+    ["sewer", "Abwasser €/m³", "number", zero],
+    ["tax", "USt. zusätzlich % (0 bei brutto)", "number", zero],
+    ["fees", "Einmalgebühr €", "number", zero],
+    ["bonus", "Einmalbonus €", "number", zero],
+  ],
+  payments: [
+    contract,
+    date,
+    ["amount", "Betrag €", "number"],
+    ["status", "Status", ["Bezahlt", "Geplant", "Erstattung", "Offen"]],
+    note,
+  ],
+  invoices: [
+    contract,
+    number,
+    start,
+    end,
+    ["usage", "Verbrauch (kWh oder m³ Wasser)", "number"],
+    ["total", "Kosten €", "number"],
+    ["paid", "Abschläge €", "number"],
+  ],
+};
+export function Fields({
+  db,
+  k,
+  initial,
+  selected,
+  select,
+}: {
+  db: Data;
+  k: string;
+  initial: Row;
+  selected: string;
+  select: (v: string) => void;
+}) {
+  const medium = db.meters?.find(
+    (m) => m.id === db.contracts.find((c) => c.id === selected)?.meter,
+  )?.medium;
+  return (
+    <div className="fields">
+      {fields[k].map(([key, title, type = "text", fallback]) => {
+        const value =
+          initial[key] ?? fallback ?? (type === "date" ? today() : "");
+        if (
+          (["heat", "factor"].includes(key) && medium !== "Gas") ||
+          (key === "sewer" && medium !== "Wasser")
+        )
+          return (
+            <input
+              type="hidden"
+              name={key}
+              key={key}
+              value={key === "sewer" ? 0 : 1}
+            />
+          );
+        return (
+          <label key={key}>
+            {title}
+            {Array.isArray(type) ? (
+              <select name={key} defaultValue={value}>
+                {type.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            ) : ["meters", "contracts"].includes(type) ? (
+              <select
+                required
+                name={key}
+                defaultValue={value}
+                onChange={(e) => select(e.target.value)}
+              >
+                <option value="">Bitte auswählen</option>
+                {db[type].map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} · {r.number}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                required={key !== "note"}
+                type={type}
+                name={key}
+                defaultValue={value}
+                min={type === "number" ? 0 : undefined}
+                step="any"
+              />
+            )}
+          </label>
+        );
+      })}
+    </div>
+  );
+}

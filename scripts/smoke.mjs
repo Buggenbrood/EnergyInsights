@@ -1,0 +1,150 @@
+import { chromium, expect } from "@playwright/test";
+import { spawn } from "node:child_process";
+import { mkdtempSync, cpSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { randomUUID } from "node:crypto";
+const dir = mkdtempSync(tmpdir() + "/energy-");
+cpSync(".next/standalone", dir, { recursive: true });
+cpSync(".next/static", dir + "/.next/static", { recursive: true });
+cpSync("migration.sql", dir + "/migration.sql");
+const origin = "http://127.0.0.1:3976";
+const start = async () => {
+  const proc = spawn(process.execPath, ["server.js"], {
+    cwd: dir,
+    env: { ...process.env, PORT: "3976", HOSTNAME: "127.0.0.1" },
+    stdio: "inherit",
+  });
+  for (let i = 0; i < 80; i++) {
+    await new Promise((r) => setTimeout(r, 150));
+    if (proc.exitCode !== null) throw Error("Start fehlgeschlagen");
+    if (
+      await fetch(origin + "/api?health")
+        .then((r) => r.ok)
+        .catch(() => false)
+    )
+      return proc;
+  }
+  proc.kill();
+  throw Error("Timeout");
+};
+let proc = await start(),
+  browser;
+try {
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+  const p = await browser.newPage({ locale: "de-DE" });
+  p.setDefaultTimeout(4500);
+  p.on("pageerror", console.error);
+  const click = (name) =>
+    p.getByRole("button", { name, exact: true }).first().click();
+  const fill = (key, val) => p.locator('[name="' + key + '"]').fill(val);
+  const pass = randomUUID();
+  await p.goto(origin);
+  await fill("name", "Testhaushalt");
+  await fill("area", "88");
+  await click("Weiter →");
+  await fill("password", pass);
+  await click("Einrichtung abschließen");
+  await p.locator("main .title button").click();
+  await fill("name", "Hausstrom");
+  await fill("number", "ABC");
+  await fill("start", "2024-01-01");
+  await fill("initial", "10");
+  await click("Speichern");
+  await click("Ablesung");
+  await p.locator("[name=meter]").selectOption("1");
+  await fill("date", "2024-02-01");
+  await fill("value", "41");
+  await click("Speichern");
+  await p.locator("dialog").waitFor({ state: "hidden" });
+  const send = (key, data) =>
+    p.request.post(origin + "/api", {
+      headers: { Origin: origin },
+      data: { action: "save", key, data },
+    });
+  const reading = {
+    meter: 1,
+    date: "2024-02-01",
+    value: "41",
+    kind: "Abgelesen",
+    note: "",
+  };
+  expect((await send("readings", reading)).status()).toBe(400);
+  expect(
+    (
+      await send("readings", { ...reading, date: "2024-01-10", value: "99" })
+    ).status(),
+  ).toBe(400);
+  const dates = { start: "2024-01-01", end: "2024-01-31" };
+  expect(
+    (
+      await send("contracts", {
+        ...dates,
+        name: "Basis",
+        provider: "Test",
+        number: "1",
+        meter: 1,
+      })
+    ).ok(),
+  ).toBeTruthy();
+  const tariff = {
+    ...dates,
+    contract: 1,
+    base: "10",
+    price: "0.3",
+    heat: "1",
+    factor: "1",
+    tax: "0",
+    fees: "0",
+    bonus: "0",
+    unit: "Monat",
+    sewer: "0",
+  };
+  expect((await send("tariffs", tariff)).ok()).toBeTruthy();
+  expect((await send("tariffs", tariff)).status()).toBe(400);
+  const body = Buffer.from("%PDF-1.4 test").toString("base64");
+  const upload = await p.request.post(origin + "/api", {
+    headers: { Origin: origin },
+    data: {
+      action: "upload",
+      data: {
+        body,
+        name: "Beleg.pdf",
+        category: "Test",
+        meter: 1,
+        contract: null,
+        invoice: null,
+      },
+    },
+  });
+  expect(upload.ok()).toBeTruthy();
+  await click("Abmelden");
+  await fill("password", pass);
+  await click("Anmelden");
+  await p.locator("header").waitFor();
+  proc.kill();
+  await new Promise((r) => proc.once("exit", r));
+  proc = await start();
+  await p.reload();
+  expect(
+    (await (await p.request.get(origin + "/api?document=1")).body()).toString(
+      "base64",
+    ),
+  ).toBe(body);
+  await p.getByLabel("Von").fill(dates.start);
+  await p.getByLabel("Bis").fill(dates.end);
+  await expect(p.locator("main")).toContainText("19,30");
+  for (const width of [1280, 375]) {
+    await p.setViewportSize({ width, height: 900 });
+    expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+      width,
+    );
+    await p.screenshot({
+      path: dir + "/dashboard" + width + ".png",
+      fullPage: true,
+    });
+  }
+  console.log("OK", dir);
+} finally {
+  await browser?.close();
+  proc.kill();
+}
