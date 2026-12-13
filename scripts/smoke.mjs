@@ -170,6 +170,61 @@ try {
       fullPage: true,
     });
   }
+  await p.setViewportSize({ width: 1280, height: 900 });
+  p.on("console", (m) => {
+    if (m.type() === "error") console.error(m.text().slice(0, 200));
+  });
+  const pdfPage = await browser.newPage();
+  await pdfPage.setContent(`<pre style="font-size:10px">Rechnungsnummer QA-7
+Strom 01.01.24 - 31.01.24 31 31 kWh 25,58 €
+Berechnung Ihres Stromverbrauchs
+01.01.24 - 31.01.24 31 14 03 10 41 31 1 31
+Berechnung Ihres Arbeitspreises
+Tarif 01.01.24 - 31.01.24 31 32,5 10,08
+Berechnung Ihres Grundpreises
+Tarif 01.01.24 - 31.01.24 31 1 15,50 15,50
+Umsatzsteuer 0% 0,00
+Strom 20,00 0% 0,00 20,00</pre>`);
+  const sample = await pdfPage.pdf();
+  await pdfPage.close();
+  await click("Abrechnungen");
+  await click("Abrechnung erfassen oder PDF einlesen");
+  const pdfInput = p.locator("dialog input[type=file]");
+  await pdfInput.setInputFiles({
+    name: "test.pdf",
+    mimeType: "application/pdf",
+    buffer: sample,
+  });
+  await expect(p.locator(".notice")).toContainText("1 Position", {
+    timeout: 12000,
+  });
+  await p.getByLabel("Vorschau und Vertragszuordnung geprüft").check();
+  await click("Speichern");
+  await expect(p.locator("dialog")).toHaveCount(0);
+  await expect(p.locator("main")).toContainText("Rechnung QA-7");
+  await expect(p.locator("main")).toContainText("Maschinell geschätzt");
+  await click("Rechnung bearbeiten");
+  await p.getByLabel("Gesamtkosten brutto").fill("26");
+  await click("Speichern");
+  await expect(p.locator("dialog")).toHaveCount(0);
+  await expect(p.locator("main")).toContainText("Nachzahlung 6,00");
+  await click("Abschlagszahlungen");
+  await click("Zahlungsplan anlegen");
+  await p.locator("dialog select").first().selectOption("1");
+  await p.getByLabel("Fällig am").fill("2024-01-31");
+  await p.getByLabel("Betrag €").fill("50");
+  await p.getByLabel("Anzahl Monate").fill("3");
+  await click("Monatlich ergänzen");
+  await p.getByLabel("Fällig am").last().fill("2024-03-20");
+  await click("Speichern");
+  await expect(p.locator("dialog")).toHaveCount(0);
+  const data = await (await p.request.get(origin + "/api")).json();
+  expect(data.payments.map((p) => p.date).sort()).toEqual([
+    "2024-01-31",
+    "2024-02-29",
+    "2024-03-20",
+  ]);
+  expect(data.positions).toHaveLength(1);
   console.log("OK", dir);
 } finally {
   await browser?.close();

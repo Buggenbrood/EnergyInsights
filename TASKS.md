@@ -1,4 +1,4 @@
-# Stand 0.1.0-alpha · Zwischenversion, keine Produktionsfreigabe
+# Stand 0.2.0-alpha · Zwischenversion, keine Produktionsfreigabe
 
 ## Bereits ausführbar
 - Phase 1. Next App Router, Strict TypeScript, SQLite mit WAL, Passwort und Sitzung, Origin-Prüfung, deutsche Navigation und drei Darstellungsmodi.
@@ -6,13 +6,13 @@
 - Phase 3. Monatswerte, Pro-Kopf- und Flächenwerte, Jahresbudget, manueller Rechnungsabgleich und einfache lineare Szenarien bis Vertragsende.
 - Phase 4. Fälligkeitshinweise, JSON-Import von Ablesungen, Export, lokale Dokumente mit Suche und Download.
 - Phase 5. Manuelle CLI-Sicherung und Restore, GitHub-Abfrage auf Knopfdruck, Docker und CI-Prüfworkflow.
-- Phase 6. Acht Vitest-Fälle, TypeScript, Produktionsbuild, Playwright-Smoke mit Neustart und Dokumentabruf, Sicherungsprüfung inklusive manipuliertem Backup. npm audit meldete bei der Prüfung keine bekannten Schwachstellen. Screenshots aus dem Testlauf.
+- Phase 6. 19 Vitest-Fälle, TypeScript, Produktionsbuild, Playwright-Smoke mit Neustart und Dokumentabruf, Sicherungsprüfung inklusive manipuliertem Backup. npm audit meldete bei der Prüfung keine bekannten Schwachstellen. Screenshots aus dem Testlauf.
 
 ## Nächster Durchlauf in dieser Reihenfolge
-1. Fachliche Lücken zuerst in lib/calc.ts und Tests bearbeiten. Gas saisonal und anhand Vorjahr statt linear prognostizieren, Zukunftstarife und Einmaleffekte korrekt modellieren. Messlücken bei Rechnungen und Prognosen sperren. Tarifwechsel mit automatischem Abschluss des Vorgängers ohne Löschen, Mehrzählerverträge und periodische Abschläge ergänzen. Tests für Vertrags- und Zählerwechsel sowie Rückdatierung ausbauen.
+1. Fachliche Lücken zuerst in lib/calc.ts und Tests bearbeiten. Gas saisonal und anhand Vorjahr statt linear prognostizieren, Zukunftstarife und Einmaleffekte korrekt modellieren. Messlücken bei Rechnungen und Prognosen sperren. Tarifwechsel mit automatischem Abschluss des Vorgängers ohne Löschen, Mehrzählerverträge und fortlaufende Zahlungspläne ohne feste Anzahl ergänzen. Tests für Vertrags- und Zählerwechsel sowie Rückdatierung ausbauen.
 2. Versionierte Folgemigrationen für Anbieter, Zeiträume, Zählerwechsel, Terminpläne, Budgets, Benachrichtigungen, Systemprotokolle und weitere Entitäten. Zugriffsschicht auf typisierte Antworten umstellen. Datums- und Mengenlimits härten, Schema für Import und verknüpfte Änderungen prüfen. Passwortwechsel, Sitzungssperre, CSP ohne Inline-Skripte, Upload-Härtung und Proxy-Tests.
-3. Assistent um optionale Zähler-, Tarif- und Sicherungsschritte erweitern. Mehrfacherfassung, Uhrzeiten, Zählertypen, Fotos, präzisere Einheiten, Archivierung, Warnschwellen, Ablesungsfilter, konfigurierbares Dashboard, Vergleiche, weitere Diagramme, CO₂, Budgets je Medium und Verbrauchsziele. Aktuell ein Stand je Tag und nur EUR/Berlin.
-4. Dokumentvorschau und Tags, CSV/XLSX/PDF, Spaltenzuordnung, Importvorschau und Fehlerbericht, optionale Integrationen, externe Benachrichtigungen und Diagnosebericht fehlen.
+3. Assistent um optionale Zähler-, Tarif- und Sicherungsschritte erweitern. Mehrfacherfassung, Uhrzeiten, Zählertypen, Fotos, präzisere Einheiten, Archivierung, Warnschwellen, Ablesungsfilter, konfigurierbares Dashboard, Vergleiche, weitere Diagramme, Budgets je Medium und Verbrauchsziele. Aktuell ein Stand je Tag und nur EUR/Berlin.
+4. Dokumentvorschau und Tags, CSV/XLSX und PDF-Berichtsexport, Spaltenzuordnung, Importvorschau und Fehlerbericht, optionale Integrationen, externe Benachrichtigungen und Diagnosebericht fehlen.
 5. Backup-Planung, Aufbewahrung, Upload und Web-Restore, automatische Updateprüfung, unabhängige Signaturprüfung der Releases ergänzen. Live-Prüfung gegen veröffentlichtes Release steht aus. GHCR, ARM64, Release-Workflow, Lint, Issue- und PR-Vorlagen ergänzen.
 6. Vollständige Browser-, API-, Sicherheits-, Last- und Barrierefreiheitstests, besonders Mobilnavigation, Zahlungen, Rechnungen, Prognosen und fehlerhafte Importe. CI auf GitHub, NAS, Raspberry Pi, Reverse-Proxy und echte Release-Updates noch nicht geprüft. Vor Freigabe alle Abnahmepunkte des Auftrags einzeln verifizieren.
 
@@ -33,3 +33,6 @@ Tarifkorrekturen im bestehenden Zeitraum mit Änderungsprotokoll umgesetzt. Prei
 Browserprüfung bestanden. Korrektur des Grundpreises, ungültiges Enddatum, Änderungshistorie und Kosten nach Neustart geprüft.
 Arbeitspreise für Strom und Gas in ct/kWh einschließlich Korrekturverlauf und Tagesanzahl in Übersichten umgesetzt. API und SQLite behalten EUR bei. Rechentests einschließlich Schaltjahr, Zeitumstellung und Einzeltag bestanden.
 Produktionsbuild und Browserprüfung mit bestehendem Tarif, Preisänderung, Neustart sowie Zeiträumen von 383 Tagen und einem Tag bestanden.
+
+Sammelabrechnung implementiert. Schema 2 ergänzt Zählwerksfaktor, Gasverteilung und Rechnungspositionen. Bestehende Zähler erhalten Faktor 1 und lineare Verteilung.
+Geprüft mit 19 Vitest-Fällen, 7 Update-Tests, Sicherungs- und Migrationstest, TypeScript und Produktionsbuild. Im Browser wurden synthetische PDF, Korrektur, Monatsplan und die lokale Vorschau einer mehrseitigen Textrechnung mit manueller Freigabe und persistierten Positionen geprüft. Keine Echtdaten als Testdateien versioniert. Die PDF-Erkennung bleibt layoutabhängig. Keine OCR. Container-Neubau für diesen Stand noch offen.

@@ -1,3 +1,9 @@
 Ein Haushalt mit Sitzungen. Zähler 1:n Ablesungen. Vertrag je Zähler mit zeitlich begrenzten Tarifversionen, Abschlägen und Rechnungen. Fremdschlüssel verhindern verwaiste Einträge. Keine Speicherung interpolierter Summen.
 
 Schema 1 in migration.sql, Dokumenttabelle beim Öffnen in lib/db.ts. home ist auf ID 1 beschränkt. sessions speichert Token-Hashes und Ablaufzeiten. meters.number und readings(meter,date) sind eindeutig. contracts.meter sowie tariffs, payments und invoices über contract verwenden restriktive Fremdschlüssel. Die Route schreibt innerhalb BEGIN IMMEDIATE und validiert Nachbarn und Überschneidungen vor COMMIT. history protokolliert Änderungen an Ablesungen sowie Tarifkorrekturen mit ursprünglichen und neuen Werten. Korrekturen behalten die Tarif-ID und Vertragszuordnung. documents verweist optional auf Zähler, Vertrag und Rechnung und enthält die Originalbytes. Das vereinfacht konsistente Sicherungen, begrenzt aber derzeit die geeignete Datenmenge. Keine Migration von älteren Fremdschemata.
+
+## Schema 2
+
+Beim Öffnen führt lib/db.ts die Änderungen an Schema 1 in einer Transaktion aus. meters.multiplier ist der dezimale Zählwerksfaktor und meters.allocation bestimmt die Gasverteilung. positions gehört über invoice zu invoices und speichert je Beginn einen eindeutigen Abschnitt mit Ende, Verbrauch, Nettoarbeit, Nettogrundpreis, Steuer und Herkunft des Endstands. Das Löschen eines Rechnungsabschnitts entfernt dessen Positionen. Alte Rechnungen bleiben auch ohne Details lesbar.
+
+Versorger aus dem Vertrag und Rechnungsnummer bilden den Gruppierungsschlüssel für die Ansicht. Eine Änderung des Versorgernamens ändert auch die Gruppierung. Der Zahlungsplan besteht aus einzelnen geplanten payments, die unabhängig von der Rechnung erhalten bleiben. Beim kombinierten Import gilt eine Transaktion für Rechnungen, Positionen und Zahlungen. Das Sicherungswerkzeug kann Schema 1 und 2 prüfen und wiederherstellen.

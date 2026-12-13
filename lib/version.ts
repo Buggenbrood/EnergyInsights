@@ -1,6 +1,6 @@
-import { version } from "../package.json";
+import manifest from "../package.json";
 
-export const appVersion = version;
+export const appVersion = manifest.version;
 export const channel = appVersion.split("-")[1];
 
 // Die Web-Abfrage liefert ausschließlich stabile GitHub Releases.

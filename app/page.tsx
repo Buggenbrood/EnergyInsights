@@ -1,4 +1,6 @@
 "use client";
+import { BillEditor, BillList, Plan } from "./bills";
+import { Bill, existing, emptyItem } from "../lib/billing";
 import {
   centsToEuro,
   displayPrice,
@@ -85,6 +87,7 @@ export default function App() {
     [theme, mode] = useState("System");
   const [release, report] = useState("");
   const [query, search] = useState("");
+  const [draft, setDraft] = useState<Bill>({ number: "", items: [], plan: [] });
   const now = today(),
     year = now.slice(0, 4);
   const [a, from] = useState(year + "-01-01"),
@@ -351,8 +354,6 @@ export default function App() {
     return db[k].map((r) => {
       const c = db.contracts.find((c) => c.id === r.contract),
         m = db.meters.find((m) => m.id === (c?.meter || r.meter));
-      const v =
-        k === "invoices" ? calculate(db, m!, r.start, r.end, r.contract) : null;
       return (
         <article key={r.id}>
           <h3>
@@ -377,24 +378,6 @@ export default function App() {
             </p>
           )}
           {k === "payments" && <h2>{eur(r.amount)}</h2>}
-          {v && (
-            <>
-              <b>Versorger / eigene Rechnung</b>
-              <p>
-                Verbrauch {fmt(r.usage)} / {fmt(v.usage)} · Kosten{" "}
-                {eur(r.total)} / {eur(v.cost)} · Abschläge {eur(r.paid)} /{" "}
-                {eur(v.paid)}
-              </p>
-              <p>
-                Saldo {eur(new D(r.paid).minus(r.total))} /{" "}
-                {eur(v.paid.minus(v.cost))} · Kostendifferenz{" "}
-                {eur(new D(r.total).minus(v.cost))}
-              </p>
-              {(v.missing || v.covered < periodDays(r.start, r.end)) && (
-                <strong>Daten unvollständig</strong>
-              )}
-            </>
-          )}
           {actions(k, r)}
           {k === "tariffs" && corrections(r.id, m!.medium)}
         </article>
@@ -565,7 +548,7 @@ export default function App() {
                 ))}
               </div>
               <p>
-                Tageswerte linear verteilt, einschließlich Schätzungen.{" "}
+                Tageswerte zwischen Ablesungen sind rechnerisch verteilt.{" "}
                 {mid ? "Einzelzähler." : "Nur Hauptzähler."}{" "}
                 {current.some((v) => v.missing || v.covered < daysSelected) && (
                   <strong>Mess- oder Tariflücken · Teilsummen</strong>
@@ -630,7 +613,14 @@ export default function App() {
                   <article key={m.id}>
                     <h3>{m.name}</h3>
                     <p>
-                      {duration(v.covered)} erfasst · {duration(v.priced)}{" "}
+                      {v.seasonal
+                        ? "Saisonale Gasverteilung"
+                        : "Lineare Verteilung"}{" "}
+                      ·{" "}
+                      {v.estimated
+                        ? "Mit geschätzten Ständen"
+                        : "Keine als geschätzt markierten Stände"}{" "}
+                      · {duration(v.covered)} erfasst · {duration(v.priced)}{" "}
                       tarifiert · Verbrauchskosten {eur(v.variable)} · Fixkosten
                       inkl. Boni {eur(v.fixed)}
                     </p>
@@ -670,8 +660,9 @@ export default function App() {
                   {m.medium} · Nr. {m.number} · {m.role} · {m.status} · {m.note}
                 </p>
                 <p>
-                  Beginn {de(m.start)} bei {m.initial} {unit(m)} · Fällig{" "}
-                  {de(due(m))}
+                  Faktor {m.multiplier} ·{" "}
+                  {m.medium === "Gas" && m.allocation + " · "}Beginn{" "}
+                  {de(m.start)} bei {m.initial} {unit(m)} · Fällig {de(due(m))}
                 </p>
                 {actions("meters", m)}
                 {add("readings", { meter: m.id })}
@@ -710,8 +701,57 @@ export default function App() {
             <article>Lege zuerst einen Vertrag an.</article>
           ) : (
             <>
-              {add(page === 6 ? "payments" : "invoices")}
-              {list(page === 6 ? "payments" : "invoices")}
+              {page === 6 ? (
+                <>
+                  <div className="row">
+                    {add("payments")}
+                    <button
+                      onClick={() => {
+                        setDraft({
+                          number: "",
+                          items: [],
+                          plan: [{ date: today(), amount: "", contract: "" }],
+                        });
+                        edit("schedule");
+                      }}
+                    >
+                      Zahlungsplan anlegen
+                    </button>
+                  </div>
+                  <Plan db={db} />
+                  {list("payments")}
+                </>
+              ) : (
+                <>
+                  <button
+                    onClick={() => {
+                      setDraft({ number: "", items: [emptyItem()], plan: [] });
+                      edit("bill");
+                    }}
+                  >
+                    Abrechnung erfassen oder PDF einlesen
+                  </button>
+                  <p>
+                    Abschnitte mit gleichem Versorger und gleicher
+                    Rechnungsnummer bilden eine gemeinsame Abrechnung.
+                  </p>
+                  <BillList
+                    db={db}
+                    edit={(rows) => {
+                      setDraft(existing(db, rows));
+                      edit("bill", rows[0]);
+                    }}
+                    remove={(r) => {
+                      if (
+                        confirm(
+                          "Diesen Rechnungsabschnitt mit allen Positionen löschen? Zahlungen bleiben erhalten.",
+                        )
+                      )
+                        post("delete", {}, "invoices", r.id);
+                    }}
+                  />
+                </>
+              )}
             </>
           ))}
         {page === 9 && (
@@ -844,7 +884,7 @@ export default function App() {
               </label>
             </article>
             <article>
-              <h3>EnergyMonitor {appVersion} · SQLite Schema 1</h3>
+              <h3>EnergyMonitor {appVersion} · SQLite Schema 2</h3>
               <p>
                 {db.meters.length} Zähler · {db.readings.length} Ablesungen ·{" "}
                 {db.contracts.length} Verträge
@@ -968,6 +1008,9 @@ export default function App() {
       </main>
       {form && (
         <dialog
+          className={
+            form === "bill" || form === "schedule" ? "bill-dialog" : ""
+          }
           ref={(el) => {
             if (el && !el.open) el.showModal();
           }}
@@ -975,9 +1018,15 @@ export default function App() {
         >
           <div className="title">
             <h2>
-              {form === "tariffs" && initial.id
-                ? "Tarif korrigieren"
-                : labels[form] + (initial.id ? " bearbeiten" : " erfassen")}
+              {form === "bill"
+                ? initial.id
+                  ? "Rechnung bearbeiten"
+                  : "Jahresabrechnung"
+                : form === "schedule"
+                  ? "Zahlungsplan anlegen"
+                  : form === "tariffs" && initial.id
+                    ? "Tarif korrigieren"
+                    : labels[form] + (initial.id ? " bearbeiten" : " erfassen")}
             </h2>
             <button
               className="soft"
@@ -987,24 +1036,42 @@ export default function App() {
               <X size={18} />
             </button>
           </div>
-          <form onSubmit={submit}>
-            {form === "tariffs" && initial.id && (
-              <p>
-                Die Korrektur gilt rückwirkend für den gesamten Tarifzeitraum.
-                Bei einer Preisänderung ab einem Stichtag den bisherigen
-                Zeitraum beenden und eine neue Tarifversion anlegen.
-              </p>
-            )}
-            <Fields
+          {form === "bill" || form === "schedule" ? (
+            <BillEditor
               db={db}
-              initial={initial}
-              k={form}
-              selected={selected}
-              select={select}
+              initial={draft}
+              planOnly={form === "schedule"}
+              busy={busy}
+              error={error}
+              save={(data) => post(form, data)}
             />
-            <strong role="alert">{error}</strong>
-            <button disabled={busy}>Speichern</button>
-          </form>
+          ) : (
+            <form onSubmit={submit}>
+              {form === "meters" && (
+                <p>
+                  Faktor 1 übernimmt die Zählerdifferenz unverändert. Änderungen
+                  gelten rückwirkend. Für Heizgas verteilt „Saisonal“ die
+                  Differenz nach Monatsgewichten mit höherem Winteranteil.
+                </p>
+              )}
+              {form === "tariffs" && initial.id && (
+                <p>
+                  Die Korrektur gilt rückwirkend für den gesamten Tarifzeitraum.
+                  Bei einer Preisänderung ab einem Stichtag den bisherigen
+                  Zeitraum beenden und eine neue Tarifversion anlegen.
+                </p>
+              )}
+              <Fields
+                db={db}
+                initial={initial}
+                k={form}
+                selected={selected}
+                select={select}
+              />
+              <strong role="alert">{error}</strong>
+              <button disabled={busy}>Speichern</button>
+            </form>
+          )}
         </dialog>
       )}
       {toast && <output>{toast}</output>}

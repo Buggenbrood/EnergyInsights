@@ -360,3 +360,62 @@ progress {
 .period-count b {
   color: var(--accent);
 }
+.bill-dialog {
+  width: min(900px, 96vw);
+}
+.bill-dialog fieldset {
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  min-width: 0;
+}
+.bill-dialog legend {
+  font-weight: 600;
+  color: var(--accent);
+}
+.bill-dialog .inline-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.inline-check input {
+  width: 20px;
+  flex-shrink: 0;
+}
+.check-line {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.check-line summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.due-row {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr auto;
+  align-items: end;
+  gap: 8px;
+}
+.due-row button {
+  margin: 0 0 10px;
+}
+.notice {
+  background: var(--soft);
+  color: var(--accent);
+  padding: 14px;
+  border-radius: 12px;
+}
+@media (max-width: 740px) {
+  .due-row {
+    grid-template-columns: 1fr 1fr;
+    border-top: 1px solid var(--line);
+  }
+  .bill-dialog {
+    padding: 14px;
+  }
+  .bill-dialog .fields {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

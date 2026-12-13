@@ -1,3 +1,10 @@
+# Entwicklungsstand 0.2.0-alpha
+
+- Gemeinsame Rechnung über mehrere Verträge mit eigenen Zeiträumen, Positionsvergleich und Summen.
+- Lokale PDF-Vorschau für unterstützte Textrechnungen. Optionaler Import einzelner Fälligkeiten als Zahlungsplan.
+- Zählwerksfaktor, Kennzeichnung maschineller Schätzungen und optionale saisonale Gasverteilung.
+- Automatische Migration auf Schema 2. Vor dem Wechsel sichern.
+
 # Entwicklungsstand 0.1.0-alpha
 
 Erste lokale Zwischenversion mit SQLite, Anmeldung, Zählern, Tarifen, Kostenanalyse, Dokumentablage und manueller Sicherung.

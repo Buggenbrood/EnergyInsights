@@ -35,6 +35,8 @@ export const fields: Record<string, Field[]> = {
     ["medium", "Medium", media],
     start,
     ["initial", "Anfangsstand", "number"],
+    ["multiplier", "Zählwerksfaktor", "number", "1"],
+    ["allocation", "Gasverteilung", ["Linear", "Saisonal"]],
     ["interval", "Ableseintervall (Tage)", "number", "30"],
     ["role", "Einordnung", ["Hauptzähler", "Unterzähler"]],
     ["status", "Status", ["Aktiv", "Archiv"]],
@@ -51,6 +53,7 @@ export const fields: Record<string, Field[]> = {
       [
         "Abgelesen",
         "Geschätzt",
+        "Maschinell geschätzt",
         "Versorger",
         "Importiert",
         "Automatisch",
@@ -104,14 +107,21 @@ export function Fields({
   selected: string;
   select: (v: string) => void;
 }) {
-  const medium = db.meters?.find(
-    (m) => m.id === db.contracts.find((c) => c.id === selected)?.meter,
-  )?.medium;
+  const medium =
+    k === "meters"
+      ? selected || initial.medium || "Strom"
+      : db.meters?.find(
+          (m) => m.id === db.contracts.find((c) => c.id === selected)?.meter,
+        )?.medium;
   return (
     <div className="fields">
       {fields[k].map(([key, title, type = "text", fallback]) => {
         const value =
           initial[key] ?? fallback ?? (type === "date" ? today() : "");
+        if (key === "allocation" && medium !== "Gas")
+          return (
+            <input key={key} type="hidden" name="allocation" value="Linear" />
+          );
         if (key === "price") {
           if (!medium) return null;
           const unit = priceUnit(medium);
@@ -157,7 +167,13 @@ export function Fields({
           <label key={key}>
             {title}
             {Array.isArray(type) ? (
-              <select name={key} defaultValue={value}>
+              <select
+                name={key}
+                defaultValue={value}
+                onChange={
+                  key === "medium" ? (e) => select(e.target.value) : undefined
+                }
+              >
                 {type.map((t) => (
                   <option key={t}>{t}</option>
                 ))}

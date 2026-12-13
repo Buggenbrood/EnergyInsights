@@ -20,7 +20,18 @@ export function open() {
   );
   if (db.prepare("pragma user_version").get()?.user_version === 0)
     db.exec(readFileSync("migration.sql", "utf8"));
-  if (db.prepare("pragma user_version").get()?.user_version !== 1)
+  if (db.prepare("pragma user_version").get()?.user_version === 1)
+    db.exec(`BEGIN IMMEDIATE;
+      ALTER TABLE meters ADD COLUMN multiplier TEXT NOT NULL DEFAULT '1';
+      ALTER TABLE meters ADD COLUMN allocation TEXT NOT NULL DEFAULT 'Linear';
+      CREATE TABLE positions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, invoice INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+        start TEXT NOT NULL, end TEXT NOT NULL CHECK(end>=start), usage TEXT NOT NULL, work TEXT NOT NULL, base TEXT NOT NULL, tax TEXT NOT NULL,
+        source TEXT NOT NULL, UNIQUE(invoice,start)
+      );
+      PRAGMA user_version=2;
+      COMMIT;`);
+  if (db.prepare("pragma user_version").get()?.user_version !== 2)
     throw Error();
   db.exec(
     "CREATE TABLE IF NOT EXISTS documents(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT,category TEXT,meter INTEGER REFERENCES meters,contract INTEGER REFERENCES contracts,invoice INTEGER REFERENCES invoices,body BLOB,stamp TEXT DEFAULT CURRENT_TIMESTAMP)",
@@ -56,6 +67,8 @@ const models = {
     role: z.enum(["Hauptzähler", "Unterzähler"]),
     status: z.enum(["Aktiv", "Archiv"]),
     limitValue: num,
+    multiplier: pos.optional(),
+    allocation: z.enum(["Linear", "Saisonal"]).optional(),
     note,
   }),
   readings: z.object({
@@ -65,6 +78,7 @@ const models = {
     kind: z.enum([
       "Abgelesen",
       "Geschätzt",
+      "Maschinell geschätzt",
       "Versorger",
       "Importiert",
       "Automatisch",
@@ -118,6 +132,7 @@ export function snapshot() {
   );
   return {
     ...rows,
+    positions: db.prepare("SELECT * FROM positions ORDER BY start").all(),
     history: db
       .prepare(
         "SELECT * FROM history WHERE action <> 'Tarifkorrektur' ORDER BY id DESC LIMIT 100",
@@ -153,6 +168,14 @@ export function save(
     )
       throw new Invalid(
         "Der Vertrag einer Tarifversion kann nicht gewechselt werden.",
+      );
+    if (
+      key === "invoices" &&
+      old &&
+      db.prepare("SELECT 1 FROM positions WHERE invoice=?").get(pk)
+    )
+      throw new Invalid(
+        "Bitte die vollständige Rechnung mit Positionen bearbeiten.",
       );
     if ("end" in data && data.end < data.start)
       throw new Invalid("Ende liegt vor Beginn");
@@ -246,4 +269,136 @@ export function save(
         new: remove ? null : models.readings.parse(input),
       }),
     );
+}
+
+const position = z.object({
+  start,
+  end,
+  usage: num,
+  work: num,
+  base: num,
+  tax: num,
+  source: z.enum([
+    "Gemessen",
+    "Maschinell geschätzt",
+    "Versorger",
+    "Unbekannt",
+  ]),
+});
+const line = models.invoices
+  .omit({ number: true })
+  .extend({
+    id: id.optional(),
+    positions: z.array(position).max(120),
+    medium: z.enum(["Strom", "Wasser", "Gas"]),
+  });
+const planned = z.object({ date, contract, amount: pos });
+export function saveBatch(input: unknown, planOnly: boolean) {
+  const db = open();
+  const batch = z
+    .object({
+      number: planOnly ? note : str,
+      items: z.array(line).max(30),
+      plan: z.array(planned).max(500),
+    })
+    .parse(input);
+  if (planOnly ? !batch.plan.length || batch.items.length : !batch.items.length)
+    throw new Invalid("Bitte Einträge ergänzen.");
+  const seen = new Set<number>();
+  let provider = "";
+  for (const item of batch.items) {
+    const c = db
+      .prepare(
+        "SELECT c.provider,m.medium FROM contracts c JOIN meters m ON c.meter=m.id WHERE c.id=?",
+      )
+      .get(item.contract);
+    if (!c || c.medium !== item.medium)
+      throw new Invalid("Vertrag passt nicht zum Medium.");
+    if (provider && provider !== c.provider)
+      throw new Invalid(
+        "Eine Sammelrechnung muss vom selben Versorger stammen.",
+      );
+    provider = String(c.provider);
+    if (item.end < item.start || seen.has(item.contract))
+      throw new Invalid("Zeitraum oder doppelte Vertragszuordnung prüfen.");
+    seen.add(item.contract);
+    if (
+      db
+        .prepare(
+          "SELECT 1 FROM invoices WHERE number=? AND contract=? AND id<>?",
+        )
+        .get(batch.number, item.contract, item.id || 0)
+    )
+      throw new Invalid("Diese Rechnung ist für den Vertrag bereits erfasst.");
+    const values = [
+      item.contract,
+      item.start,
+      item.end,
+      batch.number,
+      item.total,
+      item.paid,
+      item.usage,
+    ];
+    let pk = item.id;
+    if (pk) {
+      if (
+        !db
+          .prepare(
+            "UPDATE invoices SET contract=?, start=?,end=?,number=?,total=?,paid=?,usage=? WHERE id=? AND contract=?",
+          )
+          .run(...values, pk, item.contract).changes
+      )
+        throw new Invalid("Rechnung oder Vertrag geändert.");
+      db.prepare("DELETE FROM positions WHERE invoice=?").run(pk);
+    } else
+      pk = Number(
+        db
+          .prepare(
+            "INSERT INTO invoices(contract,start,end,number,total,paid,usage) VALUES (?,?,?,?,?,?,?)",
+          )
+          .run(...values).lastInsertRowid,
+      );
+    let previous = "";
+    for (const p of item.positions.sort((a, b) =>
+      a.start.localeCompare(b.start),
+    )) {
+      if (
+        p.start <= previous ||
+        p.start < item.start ||
+        p.end > item.end ||
+        p.end < p.start
+      )
+        throw new Invalid(
+          "Positionen dürfen sich nicht überschneiden und müssen im Abrechnungszeitraum liegen.",
+        );
+      db.prepare(
+        "INSERT INTO positions(invoice,start,end,usage,work,base,tax,source) VALUES (?,?,?,?,?,?,?,?)",
+      ).run(pk, p.start, p.end, p.usage, p.work, p.base, p.tax, p.source);
+      previous = p.end;
+    }
+  }
+  for (const p of batch.plan) {
+    if (!planOnly && !seen.has(p.contract))
+      throw new Invalid("Zahlung gehört nicht zur Rechnung.");
+    if (
+      db
+        .prepare(
+          "SELECT 1 FROM payments WHERE date=? AND contract=? AND status<>'Erstattung'",
+        )
+        .get(p.date, p.contract)
+    )
+      throw new Invalid(
+        "Für diesen Vertrag besteht bereits eine Zahlung am " +
+          p.date +
+          ". Bitte den Termin prüfen.",
+      );
+    db.prepare(
+      "INSERT INTO payments(contract,date,amount,status,note) VALUES (?,?,?,'Geplant',?)",
+    ).run(
+      p.contract,
+      p.date,
+      p.amount,
+      batch.number ? "Abschlagsplan · " + batch.number : "Abschlagsplan",
+    );
+  }
 }

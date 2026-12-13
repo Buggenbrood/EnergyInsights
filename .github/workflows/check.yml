@@ -15,6 +15,7 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: node scripts/test-storage.mjs
+      - run: node scripts/test-migration.mjs
       - run: python3 -B scripts/test-update.py
       - run: bash -n scripts/install.sh && bash -n scripts/update.sh
       - run: npm run build

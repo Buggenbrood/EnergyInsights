@@ -7,7 +7,14 @@ import {
   createHash,
 } from "node:crypto";
 import { z } from "zod";
-import { open, snapshot, save, Invalid, household } from "../../lib/db";
+import {
+  open,
+  snapshot,
+  save,
+  saveBatch,
+  Invalid,
+  household,
+} from "../../lib/db";
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -49,9 +56,7 @@ export async function GET(req: NextRequest) {
         .replace(/^v/, "");
       return json({
         message:
-          (newerStable(version)
-            ? "Update verfügbar"
-            : "Letztes Release") +
+          (newerStable(version) ? "Update verfügbar" : "Letztes Release") +
           " · " +
           version +
           " · " +
@@ -196,7 +201,9 @@ export async function POST(req: NextRequest) {
           h.area,
           h.budget,
         );
-      } else if (action === "save" || action === "delete")
+      } else if (action === "bill" || action === "schedule")
+        saveBatch(data, action === "schedule");
+      else if (action === "save" || action === "delete")
         save(key, data, row, action === "delete");
       else if (action === "import") {
         for (const item of z.array(z.unknown()).min(1).max(500).parse(data))

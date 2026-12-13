@@ -7,7 +7,7 @@ const root = "data/backups/",
 const [action, id] = process.argv.slice(2);
 function check(db) {
   if (
-    db.prepare("pragma user_version").get().user_version !== 1 ||
+    ![1, 2].includes(db.prepare("pragma user_version").get().user_version) ||
     db.prepare("pragma integrity_check").get().integrity_check !== "ok" ||
     db.prepare("pragma foreign_key_check").get()
   )
@@ -25,6 +25,7 @@ async function create(recovery = false) {
   const file = root + name + ".sqlite";
   const db = new DatabaseSync(live, { readOnly: true });
   if (!recovery) check(db);
+  const schema = db.prepare("pragma user_version").get().user_version;
   await backup(db, file);
   db.close();
   const copy = new DatabaseSync(file);
@@ -38,7 +39,7 @@ async function create(recovery = false) {
     file + ".json",
     JSON.stringify({
       name,
-      schema: recovery ? "recovery" : 1,
+      schema: recovery ? "recovery" : schema,
       version: JSON.parse(readFileSync("package.json", "utf8")).version,
       created: new Date(),
       hmac: signature(file),
@@ -48,10 +49,17 @@ async function create(recovery = false) {
   console.log("Sicherung", name);
 }
 if (action === "backup") await create();
-else if (["restore", "rollback"].includes(action) && /^\d{13}-[a-f0-9]{8}$/.test(id)) {
+else if (
+  ["restore", "rollback"].includes(action) &&
+  /^\d{13}-[a-f0-9]{8}$/.test(id)
+) {
   const file = root + id + ".sqlite",
     meta = JSON.parse(readFileSync(file + ".json", "utf8"));
-  if (meta.schema !== 1 || meta.name !== id || signature(file) !== meta.hmac)
+  if (
+    ![1, 2].includes(meta.schema) ||
+    meta.name !== id ||
+    signature(file) !== meta.hmac
+  )
     throw Error("Signatur ungültig");
   const source = new DatabaseSync(file, { readOnly: true });
   check(source);

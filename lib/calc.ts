@@ -1,3 +1,4 @@
+import { share } from "./allocation";
 import D from "decimal.js";
 export type Row = Record<string, string>;
 export type Data = Record<string, Row[]>;
@@ -5,7 +6,7 @@ export const day = (s: string) => Math.floor(Date.parse(s) / 86400000);
 export const iso = (n: number) =>
   new Date(n * 86400000).toISOString().slice(0, 10);
 export function series(db: Data, m: Row) {
-  let prev = { date: m.start, value: m.initial };
+  let prev = { date: m.start, value: m.initial, kind: "" };
   return db.readings
     .filter((r) => r.meter == m.id)
     .sort((a, b) => a.date.localeCompare(b.date))
@@ -15,8 +16,12 @@ export function series(db: Data, m: Row) {
       let diff = new D(r.value).minus(prev.value);
       if (diff.lt(0) && +m.limitValue) diff = diff.plus(m.limitValue);
       if (diff.lt(0) || to <= from) throw Error("Messreihe ungültig");
+      diff = diff.mul(m.multiplier || "1");
+      const estimated = [prev.kind, r.kind].some(
+        (k) => k === "Geschätzt" || k === "Maschinell geschätzt",
+      );
       prev = r as typeof prev;
-      return { from, to, diff, rate: diff.div(to - from), r };
+      return { from, to, diff, estimated, rate: diff.div(to - from), r };
     });
 }
 export function calculate(
@@ -36,12 +41,24 @@ export function calculate(
     priced = 0,
     missing = false;
   const spans = series(db, m);
+  const seasonal = m.medium === "Gas" && m.allocation === "Saisonal";
+  let estimated = false,
+    interpolated = false,
+    netWork = new D(0),
+    netBase = new D(0),
+    netOther = new D(0);
+  const portion = (s: (typeof spans)[number], lo: number, hi: number) =>
+    s.diff.mul(share(s.from, s.to, lo, hi, seasonal));
   const overlap = (l: number, h: number) =>
     Math.max(0, Math.min(end, h) - Math.max(start, l));
   for (const s of spans) {
     const n = overlap(s.from, s.to);
     covered += n;
-    raw = raw.add(s.rate.mul(n));
+    if (n) {
+      raw = raw.add(portion(s, start, end));
+      estimated ||= s.estimated;
+      interpolated ||= n < s.to - s.from;
+    }
   }
   for (const c of db.contracts.filter(
     (c) => c.meter == m.id && (!contract || contract == c.id),
@@ -55,18 +72,21 @@ export function calculate(
       for (const s of spans) {
         const n = Math.max(0, Math.min(s.to, hi) - Math.max(s.from, lo));
         known += n;
-        amount = amount.add(s.rate.mul(n));
+        if (n) {
+          amount = amount.add(portion(s, lo, hi));
+          interpolated ||= n < s.to - s.from;
+        }
       }
       priced += known;
       if (known < hi - lo) missing = true;
       if (m.medium === "Gas") amount = amount.mul(t.heat).mul(t.factor);
       usage = usage.add(amount);
       const vat = new D(t.tax).div(100).add(1);
-      variable = variable.add(
-        amount
-          .mul(new D(t.price).add(m.medium === "Wasser" ? t.sewer : 0))
-          .mul(vat),
+      const work = amount.mul(
+        new D(t.price).add(m.medium === "Wasser" ? t.sewer : 0),
       );
+      netWork = netWork.add(work);
+      variable = variable.add(work.mul(vat));
       let units = new D(0);
       for (let i = lo; i < hi;) {
         const d = new Date(i * 86400000),
@@ -82,12 +102,11 @@ export function calculate(
         units = units.add(new D(Math.min(next, hi) - i).div(divisor));
         i = next;
       }
-      fixed = fixed.add(
-        units
-          .mul(t.base)
-          .add(lo === day(t.start) ? new D(t.fees).minus(t.bonus) : 0)
-          .mul(vat),
-      );
+      const base = units.mul(t.base),
+        other = lo === day(t.start) ? new D(t.fees).minus(t.bonus) : new D(0);
+      netBase = netBase.add(base);
+      netOther = netOther.add(other);
+      fixed = fixed.add(base.add(other).mul(vat));
     }
   }
   const payments = db.payments.filter(
@@ -111,6 +130,12 @@ export function calculate(
     );
   return {
     raw,
+    estimated,
+    seasonal,
+    interpolated,
+    netWork,
+    netBase,
+    netOther,
     usage,
     fixed,
     variable,
