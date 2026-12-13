@@ -8,6 +8,19 @@ if [[ ! -f $root/scripts/update.py || ! -f $root/docker-compose.yml ]]; then
   root=${INSTALL_DIR:-"$PWD/EnergyInsights"}
 fi
 die() { echo "$*" >&2; exit 1; }
+bind_ip=""
+case ${1:-} in
+  --bind)
+    [[ $# == 2 && -n $2 ]] || die "Bitte die lokale IPv4-Adresse des Servers angeben."
+    bind_ip=$2
+    ;;
+  -h|--help)
+    echo "Installation: bash install.sh [--bind SERVER-LAN-IP]"
+    echo "Standard ohne .env: nur auf dem Server erreichbar (127.0.0.1)."
+    exit 0
+    ;;
+  *) (( $# == 0 )) || die "Unbekannte Option. Hilfe mit --help." ;;
+esac
 as_root() {
   if (( EUID == 0 )); then "$@"
   elif command -v sudo >/dev/null; then sudo "$@"
@@ -61,7 +74,42 @@ existing=$("${engine[@]}" compose ps -aq app)
 if [[ -n $existing ]]; then
   die "Installation bereits vorhanden. Für Updates ./scripts/update.sh verwenden."
 fi
+if [[ -n $bind_ip ]]; then
+  [[ -z ${BIND+x} ]] || die "Bitte zuerst die Umgebungsvariable BIND mit unset BIND entfernen."
+  python3 - "$bind_ip" <<'PYTHON'
+import ipaddress
+import os
+import socket
+import sys
+
+try:
+    ip = ipaddress.IPv4Address(sys.argv[1])
+except ValueError:
+    sys.exit("Ungültige IPv4-Adresse.")
+if not any(ip in ipaddress.ip_network(net) for net in
+           ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.1/32")):
+    sys.exit("Bitte eine private LAN-Adresse oder 127.0.0.1 verwenden.")
+with socket.socket() as test:
+    try:
+        test.bind((str(ip), 0))
+    except OSError:
+        sys.exit("Diese IP-Adresse ist auf dem Server nicht verfügbar.")
+os.umask(0o077)
+try:
+    with open(".env", "x") as config:
+        config.write(f"BIND={ip}\n")
+except FileExistsError:
+    sys.exit("Vorhandene .env bleibt unverändert. Dort BIND setzen und ohne --bind starten.")
+PYTHON
+fi
 "${engine[@]}" compose up --build -d --wait --wait-timeout 180
 version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
 echo "EnergyMonitor $version ist bereit. Installationspfad: $PWD"
-"${engine[@]}" compose port app 3000
+endpoint=$("${engine[@]}" compose port app 3000)
+echo "Docker-Port: $endpoint"
+if [[ $endpoint == 127.* ]]; then
+  echo "Nur auf dem Server erreichbar. Für LAN-Zugriff BIND in $PWD/.env auf die private Server-IP setzen."
+  echo "Danach im Projektverzeichnis docker compose up -d --wait ausführen."
+else
+  echo "Netzwerkzugriff aktiviert. Die Ersteinrichtung sofort in einem vertrauenswürdigen Netz abschließen."
+fi

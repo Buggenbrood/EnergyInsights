@@ -23,6 +23,23 @@ Ohne curl die verlinkte Datei im Browser speichern und mit Bash ausführen. Im b
 
 Das Skript klont den aktuellen Alpha-Stand nach ./EnergyInsights (optional INSTALL_DIR setzen), baut die Anwendung mit npm ci im Container und wartet auf den Healthcheck. Node.js und SQLite werden auf dem Host nicht benötigt. Im Browser http://127.0.0.1:3000 öffnen. Beim ersten Start ist Internetzugriff erforderlich.
 
+## Zugriff von einem anderen Gerät im LAN
+
+Bei `127.0.0.1:3000->3000/tcp` ist die App nur direkt am Server erreichbar. Der Container kann dabei als gesund angezeigt werden. Die private IPv4-Adresse des Servers zum Beispiel mit `hostname -I` ermitteln. Die Adresse der LAN-Schnittstelle wählen. Im folgenden Beispiel lautet sie `192.168.1.50`.
+
+**Bereits installiert** — Im Projektverzeichnis die Datei `.env` anlegen oder bearbeiten. Genau eine Zeile `BIND=192.168.1.50` setzen, andere Einstellungen erhalten. Danach ausführen:
+
+```sh
+docker compose up -d --wait
+docker compose port app 3000
+```
+
+Der zweite Befehl sollte die Server-IP mit dem konfigurierten Port ausgeben. Die Adresse im Browser ist in diesem Beispiel `http://192.168.1.50:3000`. Bei einem Wechsel der Server-IP die Einstellung anpassen. Eine Änderung der IP erfordert das Neuerstellen des Containers, ein einfacher Neustart reicht nicht. Das Volume bleibt erhalten. Mit `BIND=127.0.0.1` und demselben Compose-Befehl wird der Zugriff wieder lokal begrenzt.
+
+**Neuinstallation** — Das heruntergeladene Skript mit `bash install.sh --bind 192.168.1.50` starten. Das Skript speichert die Adresse dauerhaft und überschreibt keine vorhandene .env.
+
+Nur im vertrauenswürdigen LAN nutzen. Wer zuerst auf die Einrichtung zugreift, kann das Passwort festlegen. Am sichersten zuerst lokal einrichten. HTTP überträgt das Passwort unverschlüsselt. Für HTTPS siehe Reverse-Proxy-Hinweise. Keine Portweiterleitung ins Internet einrichten.
+
 ## Updates aus GitHub Releases
 
 Im installierten Git-Klon auf dem Host ausführen. Die App muss mit demselben Compose-Projekt und derselben .env laufen.

@@ -27,3 +27,5 @@ Alpha-Kennzeichnung in README und App ergänzt. Keine Produktionsfreigabe.
 Vorabversionen per CLI optional zugelassen. Kanalwahl, SemVer, Seitennavigation und enthaltene Commits getestet. Installation eines neuen echten Vorab-Releases noch offen.
 
 Paketversion vereinheitlicht. Anzeige, Updatevergleich und Backup-Metadaten beziehen die Version aus package.json. Automatisierte Tests prüfen Versionsschema und Compose-Tag.
+
+LAN-Zugriff über --bind für Neuinstallationen ergänzt. Private IPv4-Adresse, Compose-Konfiguration und Schutz vorhandener .env mit simuliertem Containerstart geprüft. Erreichbarkeit auf dem Zielserver ungeprüft.
