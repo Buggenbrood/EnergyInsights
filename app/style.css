@@ -419,3 +419,67 @@ progress {
     gap: 0;
   }
 }
+.plan-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 8rem;
+  gap: 10px;
+}
+.plan-amount {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) minmax(5rem, 24%) auto;
+  gap: 8px;
+  font-size: 16px;
+  color: var(--fg);
+  margin: 18px 0;
+}
+.plan-amount small,
+.plan-total small {
+  display: block;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  margin-top: 3px;
+}
+.plan-amount > small {
+  grid-column: 3/-1;
+  text-align: right;
+}
+.plan-amount input {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding-inline: 8px;
+}
+.plan-total {
+  text-align: right;
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+  font-size: 24px;
+}
+.payment-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 15px;
+  margin: 0;
+}
+.payment-check input {
+  width: 22px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.payment-check:has(:checked) {
+  color: var(--accent);
+}
+@media (max-width: 600px) {
+  .plan-dates {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .plan-dates label {
+    margin: 4px 0;
+  }
+  .plan-amount {
+    grid-template-columns: auto minmax(0, 1fr) 5.5rem auto;
+  }
+}

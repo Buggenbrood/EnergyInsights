@@ -311,6 +311,77 @@ Strom 20,00 0% 0,00 20,00</pre>`);
     await expect(p.locator("dialog")).toHaveCount(0);
   }
   await expect(p.locator("main")).toContainText("ohne eigenes Enddatum");
+  for (const [meter, medium] of [
+    [2, "Wasser"],
+    [3, "Gas"],
+  ]) {
+    const response = await send("meters", {
+      name: medium,
+      medium,
+      number: String(meter),
+      start: "2024-01-01",
+      initial: "0",
+      interval: 30,
+      role: "Hauptzähler",
+      status: "Aktiv",
+      limitValue: "0",
+      note: "",
+    });
+    expect(response.ok()).toBeTruthy();
+    expect(
+      (await send("contracts", { ...openContract, name: medium, meter })).ok(),
+    ).toBeTruthy();
+  }
+  await p.reload();
+  await click("Abschlagszahlungen");
+  await click("Abschläge planen");
+  await p.getByLabel("Erster Monat").fill("2025-01");
+  await p.getByLabel("Letzter Monat").fill("2025-03");
+  await p.getByLabel("Fälligkeitstag").fill("31");
+  for (const [name, value] of [
+    ["Strom", "50,20"],
+    ["Wasser", "19,80"],
+    ["Gas", "100"],
+  ])
+    await p
+      .locator("dialog")
+      .getByLabel(new RegExp("^" + name))
+      .fill(value);
+  await expect(p.locator(".plan-total")).toContainText("170,00");
+  await p.getByText("9 Zahlungen · Termine anzeigen").click();
+  await expect(p.locator("dialog")).toContainText("28.02.2025");
+  await p.setViewportSize({ width: 375, height: 800 });
+  expect(
+    await p
+      .locator("dialog")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  await click("Abschläge anlegen");
+  await expect(p.locator("dialog")).toHaveCount(0);
+  const box = p
+    .locator("article")
+    .filter({ hasText: "28.02.2025" })
+    .locator(".check-line")
+    .filter({ hasText: "Wasser" })
+    .getByRole("checkbox");
+  await box.click();
+  await expect(box).toBeChecked();
+  const getPayments = async () =>
+    (await (await p.request.get(origin + "/api")).json()).payments;
+  const after = await getPayments();
+  expect(after).toHaveLength(12);
+  expect(after.filter((r) => r.status === "Bezahlt")).toMatchObject([
+    { date: "2025-02-28", amount: "19.80" },
+  ]);
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.reload();
+  await click("Abschlagszahlungen");
+  await expect(box).toBeChecked();
+  await box.click();
+  await expect(box).not.toBeChecked();
+  expect(
+    (await getPayments()).filter((r) => r.status === "Bezahlt"),
+  ).toHaveLength(0);
   console.log("OK", dir);
 } finally {
   await browser?.close();

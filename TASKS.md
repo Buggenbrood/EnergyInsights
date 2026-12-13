@@ -43,3 +43,6 @@ Produktionsbuild und Browserprüfung mit leeren Feldern und späterem Ergänzen 
 
 Optionales Tarifende beim Anlegen und Korrigieren ergänzt. Berechnung und Anzeige berücksichtigen das Vertragsende. Formular und API prüfen Überschneidungen.
 25 Unit-Tests, Typprüfung, Migration, Produktionsbuild und Browserablauf mit offenem Tarif, Vertragsende, Konflikt und nachträglicher Änderung bestanden.
+
+Monatliche Abschlagsmaske mit Vertragsgrenzen, Vorschau, Terminprüfung und Bezahlt-Haken ergänzt. Individuelle Zahlungspläne bleiben verfügbar. 29 Unit-Tests und Typprüfung bestanden.
+Migration, Sicherung, Produktionsbuild und Browser-Test bestanden. Drei Medien über drei Monate, 375 Pixel Dialogbreite, Statuswechsel nach Neuladen und Rücknahme geprüft.

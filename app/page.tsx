@@ -5,6 +5,7 @@ import {
   overlaps,
   tariffWarning,
 } from "../lib/contracts";
+import { Installments } from "./installments";
 import { BillEditor, BillList, Plan } from "./bills";
 import { Bill, existing, emptyItem } from "../lib/billing";
 import {
@@ -314,6 +315,19 @@ export default function App() {
   function actions(k: string, r: Row) {
     return (
       <div className="row">
+        {k === "payments" && r.status !== "Erstattung" && (
+          <label className="payment-check">
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={r.status === "Bezahlt"}
+              onChange={() =>
+                post("paymentStatus", { status: r.status }, k, r.id)
+              }
+            />{" "}
+            Bezahlt
+          </label>
+        )}
         <button className="soft" onClick={() => edit(k, r)}>
           {k === "tariffs" ? "Tarif korrigieren" : "Bearbeiten"}
         </button>
@@ -417,7 +431,7 @@ export default function App() {
               {m?.medium === "Wasser" && " · Abwasser " + eur(r.sewer) + "/m³"}
             </p>
           )}
-          {k === "payments" && <h2>{eur(r.amount)}</h2>}
+
           {actions(k, r)}
           {k === "tariffs" && corrections(r.id, m!.medium)}
         </article>
@@ -744,6 +758,9 @@ export default function App() {
               {page === 6 ? (
                 <>
                   <div className="row">
+                    <button onClick={() => edit("monthly")}>
+                      Abschläge planen
+                    </button>
                     {add("payments")}
                     <button
                       onClick={() => {
@@ -758,8 +775,7 @@ export default function App() {
                       Zahlungsplan anlegen
                     </button>
                   </div>
-                  <Plan db={db} />
-                  {list("payments")}
+                  <Plan db={db} actions={(r) => actions("payments", r)} />
                 </>
               ) : (
                 <>
@@ -1074,15 +1090,18 @@ export default function App() {
         >
           <div className="title">
             <h2>
-              {form === "bill"
-                ? initial.id
-                  ? "Rechnung bearbeiten"
-                  : "Jahresabrechnung"
-                : form === "schedule"
-                  ? "Zahlungsplan anlegen"
-                  : form === "tariffs" && initial.id
-                    ? "Tarif korrigieren"
-                    : labels[form] + (initial.id ? " bearbeiten" : " erfassen")}
+              {form === "monthly"
+                ? "Abschläge planen"
+                : form === "bill"
+                  ? initial.id
+                    ? "Rechnung bearbeiten"
+                    : "Jahresabrechnung"
+                  : form === "schedule"
+                    ? "Zahlungsplan anlegen"
+                    : form === "tariffs" && initial.id
+                      ? "Tarif korrigieren"
+                      : labels[form] +
+                        (initial.id ? " bearbeiten" : " erfassen")}
             </h2>
             <button
               className="soft"
@@ -1092,7 +1111,14 @@ export default function App() {
               <X size={18} />
             </button>
           </div>
-          {form === "bill" || form === "schedule" ? (
+          {form === "monthly" ? (
+            <Installments
+              db={db}
+              error={error}
+              busy={busy}
+              save={(plan) => post("monthly", { plan, items: [], number: "" })}
+            />
+          ) : form === "bill" || form === "schedule" ? (
             <BillEditor
               db={db}
               initial={draft}

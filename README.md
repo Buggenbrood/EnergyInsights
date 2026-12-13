@@ -118,13 +118,21 @@ Der Zählwerksfaktor multipliziert die Differenz nach Berücksichtigung eines Ü
 
 Für Heizgas lässt sich unter **Zähler → Bearbeiten → Gasverteilung** die saisonale Verteilung einschalten. Die Monatsgewichte Januar bis Dezember in Promille sind 170, 150, 130, 80, 40, 13, 13, 14, 30, 80, 120 und 160. Pro Kalendertag gilt das Monatsgewicht geteilt durch die Monatslänge. Die Gewichte im jeweiligen Messintervall werden auf dessen Gesamtverbrauch normiert. Das ist eine Schätzung ohne Wetterdaten. Für überwiegend gleichmäßigen Gasverbrauch bietet sich die lineare Option an. Die Einstellung betrifft die Abgrenzung zwischen erfassten Ständen. Die Zukunftsprognose bleibt linear.
 
+### Monatliche Abschläge
+
+Unter **Abschlagszahlungen → Abschläge planen** den ersten und letzten Monat einschließlich sowie den Fälligkeitstag wählen. Fällt der Termin auf einen Tag, den der Monat nicht hat, gilt der Monatsletzte. Die Auswahl umfasst höchstens 60 Monate und 500 Einzelzahlungen.
+
+Pro Vertrag den Monatsbetrag in Euro eintragen. Leere Felder bleiben unberücksichtigt. Die Maske ordnet die Verträge nach Strom, Wasser und Gas. Nur Fälligkeiten innerhalb der jeweiligen Vertragslaufzeit werden angelegt. Bei wechselnden Monatssummen zeigt die Vorschau den kleinsten und größten Betrag. Unter **Termine anzeigen** die monatlichen Summen prüfen, dann **Abschläge anlegen** wählen. Bestehende Einträge werden nicht ersetzt.
+
+In der Liste **Bezahlt** an der jeweiligen Zahlung anhaken. Das entfernt sie aus der ausstehenden Summe. Beim Entfernen des Hakens wird der Status „Geplant“ gesetzt. Das gespeicherte Datum bleibt der Fälligkeitstag. Erstattungen werden separat über **Zahlung** erfasst.
+
 ### Individueller Zahlungsplan
 
-Unter **Abschlagszahlungen → Zahlungsplan anlegen** Einzeltermine ergänzen oder einen ersten Termin für bis zu 60 Monate fortschreiben. Bei kurzen Monaten wird der letzte verfügbare Tag gewählt. Jeder Termin, Vertrag und Betrag kann vor dem Speichern verändert werden. Die App bündelt offene Teilbeträge pro Fälligkeitstag. Über **Bearbeiten** eine Zahlung später als bezahlt kennzeichnen. Bei einem bereits belegten Termin desselben Vertrags wird der gesamte neue Plan abgewiesen. Bereits gespeicherte Zahlungen bleiben beim Ändern oder Löschen von Rechnungen erhalten.
+Unter **Abschlagszahlungen → Zahlungsplan anlegen** Einzeltermine ergänzen oder einen ersten Termin für bis zu 60 Monate fortschreiben. Bei kurzen Monaten wird der letzte verfügbare Tag gewählt. Jeder Termin, Vertrag und Betrag kann vor dem Speichern verändert werden. Die App bündelt offene Teilbeträge pro Fälligkeitstag. Bei einem bereits belegten Termin desselben Vertrags wird der gesamte neue Plan abgewiesen. Bereits gespeicherte Zahlungen bleiben beim Ändern oder Löschen von Rechnungen erhalten.
 
 ## Datenaustausch und API
 
-Für gemeinsame Rechnungen akzeptiert POST /api die Aktion `bill` mit `data.number`, `data.items` und `data.plan`. Die Abschnitte unter `items` enthalten Vertrags-ID, Medium, Zeitraum, Beträge und die Liste `positions`. Eine eigenständige Terminserie verwendet die Aktion `schedule` mit leerer Abschnittsliste. Jede Zahlung hat `contract`, `date` und `amount`. Die Feldtypen stehen in lib/billing.ts, die serverseitigen Grenzen in lib/db.ts. Alle Zeilen eines Aufrufs werden gemeinsam übernommen oder verworfen.
+Für gemeinsame Rechnungen akzeptiert POST /api die Aktion `bill` mit `data.number`, `data.items` und `data.plan`. Die Abschnitte unter `items` enthalten Vertrags-ID, Medium, Zeitraum, Beträge und die Liste `positions`. Eine eigenständige Terminserie verwendet die Aktion `schedule` mit leerer Abschnittsliste. Die Aktion `monthly` verwendet dieselben Felder und prüft zusätzlich die Vertragslaufzeit und Centgenauigkeit. Mit `paymentStatus` wechselt eine Zahlung anhand von `row` (ID) und `data.status` (bisheriger Status) zwischen ausstehend und bezahlt. Jede Zahlung hat `contract`, `date` und `amount`. Die Feldtypen stehen in lib/billing.ts, die serverseitigen Grenzen in lib/db.ts. Alle Zeilen eines Aufrufs werden gemeinsam übernommen oder verworfen.
 
 GET /api liefert den Anmeldestatus oder bei aktiver Sitzung die Haushaltsdaten einschließlich Dokumentmetadaten und der letzten 100 Änderungen. Enthält persönliche Daten. Der JSON-Export ist keine Vollsicherung. GET /api?document=ID lädt eine Datei. GET /api?health ist öffentlich. POST /api erwartet JSON, passenden Origin und das Sitzungscookie, außer bei setup und login. Sitzungen laufen nach zwölf Stunden ab. Aktionen save und delete verwenden key (meters, readings, contracts, tariffs, invoices, payments), optionale row-ID und data gemäß lib/db.ts. Beispiel für einen Import über Einstellungen mit der Zähler-ID aus dem Export:
 

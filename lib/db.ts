@@ -333,7 +333,19 @@ const line = models.invoices.omit({ number: true }).extend({
   medium: z.enum(["Strom", "Wasser", "Gas"]),
 });
 const planned = z.object({ date, contract, amount: pos });
-export function saveBatch(input: unknown, planOnly: boolean) {
+export function togglePayment(row: unknown, input: unknown) {
+  const { status } = z
+    .object({ status: z.enum(["Geplant", "Offen", "Bezahlt"]) })
+    .parse(input);
+  const updated = open()
+    .prepare("UPDATE payments SET status=? WHERE id=? AND status=?")
+    .run(status === "Bezahlt" ? "Geplant" : "Bezahlt", id.parse(row), status);
+  if (!updated.changes)
+    throw new Invalid(
+      "Zahlung wurde zwischenzeitlich geändert. Bitte neu laden.",
+    );
+}
+export function saveBatch(input: unknown, planOnly: boolean, monthly = false) {
   const db = open();
   const batch = z
     .object({
@@ -418,6 +430,16 @@ export function saveBatch(input: unknown, planOnly: boolean) {
     }
   }
   for (const p of batch.plan) {
+    if (
+      monthly &&
+      (!/^\d+(\.\d{1,2})?$/.test(p.amount) ||
+        !db
+          .prepare(
+            "SELECT 1 FROM contracts WHERE id=? AND start<=? AND (end IS NULL OR end>=?)",
+          )
+          .get(p.contract, p.date, p.date))
+    )
+      throw new Invalid("Bitte Betrag und Vertragslaufzeit prüfen.");
     if (!planOnly && !seen.has(p.contract))
       throw new Invalid("Zahlung gehört nicht zur Rechnung.");
     if (

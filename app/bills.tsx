@@ -1,3 +1,4 @@
+import { dueDate } from "../lib/installments";
 import { useState } from "react";
 import D from "decimal.js";
 import { Data, Row, calculate, iso, day } from "../lib/calc";
@@ -510,19 +511,15 @@ export function BillEditor({
                 }
                 onClick={() =>
                   change((b) => {
-                    const first = b.plan[0],
-                      [year, month, d] = first.date.split("-").map(Number);
+                    const first = b.plan[0];
                     for (let i = 1; i < Number(count); i++) {
-                      const end = new Date(
-                        Date.UTC(year, month + i, 0),
-                      ).getUTCDate();
                       b.plan.push({
                         ...first,
-                        date: new Date(
-                          Date.UTC(year, month + i - 1, Math.min(end, d)),
-                        )
-                          .toISOString()
-                          .slice(0, 10),
+                        date: dueDate(
+                          first.date.slice(0, 7),
+                          Number(first.date.slice(8)),
+                          i,
+                        ),
                       });
                     }
                   })
@@ -721,32 +718,67 @@ export function BillList({
   );
 }
 
-export function Plan({ db }: { db: Data }) {
-  const rows = db.payments.filter((p) =>
-    ["Geplant", "Offen"].includes(p.status),
-  );
-  const dates = [...new Set(rows.map((p) => p.date))].sort();
-  if (!dates.length) return null;
+export function Plan({
+  db,
+  actions,
+}: {
+  db: Data;
+  actions: (p: Row) => React.ReactNode;
+}) {
+  const dates = new Map<string, Row[]>();
+  for (const p of db.payments) {
+    if (!dates.has(p.date)) dates.set(p.date, []);
+    dates.get(p.date)!.push(p);
+  }
+  if (!dates.size)
+    return (
+      <article>
+        Noch keine Zahlungen. Mit „Abschläge planen“ legst du die monatlichen
+        Beträge gemeinsam an.
+      </article>
+    );
+  const open = (p: Row) => p.status === "Geplant" || p.status === "Offen";
+  const now = today();
   return (
-    <article>
-      <h3>Fälligkeiten · {money(sum(rows.map((p) => p.amount)))}</h3>
-      {dates.map((date) => {
-        const parts = rows.filter((p) => p.date === date);
+    <>
+      <h3>
+        Ausstehend · {money(sum(db.payments.filter(open).map((p) => p.amount)))}
+      </h3>
+      {[...dates.keys()].sort().map((date) => {
+        const parts = dates.get(date)!;
+        const remaining = parts.filter(open);
         return (
-          <details className="check-line" key={date}>
-            <summary>
-              {de(date)} · {money(sum(parts.map((p) => p.amount)))}{" "}
-              {date < today() ? "· überfällig" : ""}
-            </summary>
-            {parts.map((p) => (
-              <p key={p.id}>
-                {db.contracts.find((c) => c.id === p.contract)?.name} ·{" "}
-                {money(p.amount)} · {p.status}
-              </p>
-            ))}
-          </details>
+          <article key={date}>
+            <h3>
+              {de(date)}{" "}
+              {remaining.length > 0 &&
+                " · " +
+                  money(sum(remaining.map((p) => p.amount))) +
+                  (date < now ? " überfällig" : " ausstehend")}
+            </h3>
+            {parts.map((p) => {
+              const c = db.contracts.find((c) => c.id === p.contract);
+              const m = meterFor(db, p.contract);
+              return (
+                <div key={p.id} className="title check-line">
+                  <div>
+                    <strong>
+                      {m?.medium} · {money(p.amount)}
+                    </strong>
+                    <div>
+                      <small>
+                        {c?.name} · {m?.name} · {p.status}
+                      </small>
+                    </div>
+                    {p.note && <small>{p.note}</small>}
+                  </div>
+                  {actions(p)}
+                </div>
+              );
+            })}
+          </article>
         );
       })}
-    </article>
+    </>
   );
 }

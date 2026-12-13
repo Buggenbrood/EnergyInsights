@@ -12,6 +12,7 @@ import {
   snapshot,
   save,
   saveBatch,
+  togglePayment,
   Invalid,
   household,
 } from "../../lib/db";
@@ -201,8 +202,13 @@ export async function POST(req: NextRequest) {
           h.area,
           h.budget,
         );
-      } else if (action === "bill" || action === "schedule")
-        saveBatch(data, action === "schedule");
+      } else if (action === "paymentStatus") togglePayment(row, data);
+      else if (
+        action === "bill" ||
+        action === "schedule" ||
+        action === "monthly"
+      )
+        saveBatch(data, action !== "bill", action === "monthly");
       else if (action === "save" || action === "delete")
         save(key, data, row, action === "delete");
       else if (action === "import") {
