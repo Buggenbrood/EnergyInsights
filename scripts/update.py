@@ -159,7 +159,7 @@ def main():
     parser = argparse.ArgumentParser(prog="./scripts/update.sh", description=__doc__, allow_abbrev=False)
     parser.add_argument("--check", action="store_true", help="Nur Version prüfen")
     parser.add_argument("--prerelease", "--alpha", action="store_true",
-                        help="Auch Vorabversionen wie Alpha, Beta und RC berücksichtigen")
+                        help="Auch Vorabversionen wie Alpha und Beta berücksichtigen")
     args = parser.parse_args()
     os.chdir(ROOT)
     current = json.loads(Path("package.json").read_text())["version"]

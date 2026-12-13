@@ -39,7 +39,7 @@ async function create(recovery = false) {
     JSON.stringify({
       name,
       schema: recovery ? "recovery" : 1,
-      version: "0.1.0",
+      version: JSON.parse(readFileSync("package.json", "utf8")).version,
       created: new Date(),
       hmac: signature(file),
     }),

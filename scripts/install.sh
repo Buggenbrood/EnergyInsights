@@ -62,5 +62,6 @@ if [[ -n $existing ]]; then
   die "Installation bereits vorhanden. Für Updates ./scripts/update.sh verwenden."
 fi
 "${engine[@]}" compose up --build -d --wait --wait-timeout 180
-echo "EnergyMonitor Alpha ist bereit. Installationspfad: $PWD"
+version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
+echo "EnergyMonitor $version ist bereit. Installationspfad: $PWD"
 "${engine[@]}" compose port app 3000

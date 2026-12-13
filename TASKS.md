@@ -1,4 +1,4 @@
-# Stand 0.1.0 · Zwischenversion, keine Produktionsfreigabe
+# Stand 0.1.0-alpha · Zwischenversion, keine Produktionsfreigabe
 
 ## Bereits ausführbar
 - Phase 1. Next App Router, Strict TypeScript, SQLite mit WAL, Passwort und Sitzung, Origin-Prüfung, deutsche Navigation und drei Darstellungsmodi.
@@ -25,3 +25,5 @@ Alpha-Kennzeichnung in README und App ergänzt. Keine Produktionsfreigabe.
 - scripts/update.sh prüft stabile GitHub Releases. Der Live-Abruf ohne Release funktioniert. Versionsvergleich, Vorabversionen und Fehlerfälle sind durch Python-Tests abgedeckt.
 - In einem separaten Compose-Projekt mit Testimages wurden Sicherung, fehlgeschlagener Healthcheck, Wiederherstellung und erfolgreicher Imagewechsel geprüft. Der SQLite-Test prüft auch Rollback von einem abweichenden Schema. Ein vollständiger Wechsel über ein veröffentlichtes Release steht aus.
 Vorabversionen per CLI optional zugelassen. Kanalwahl, SemVer, Seitennavigation und enthaltene Commits getestet. Installation eines neuen echten Vorab-Releases noch offen.
+
+Paketversion vereinheitlicht. Anzeige, Updatevergleich und Backup-Metadaten beziehen die Version aus package.json. Automatisierte Tests prüfen Versionsschema und Compose-Tag.

@@ -1,3 +1,4 @@
+import { newerStable } from "../../lib/version";
 import { NextRequest, NextResponse } from "next/server";
 import {
   randomBytes,
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest) {
         .replace(/^v/, "");
       return json({
         message:
-          (version.localeCompare("0.1.0", "en", { numeric: true }) > 0
+          (newerStable(version)
             ? "Update verfügbar"
             : "Letztes Release") +
           " · " +

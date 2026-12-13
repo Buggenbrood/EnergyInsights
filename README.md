@@ -1,4 +1,4 @@
-# EnergyInsights · EnergyMonitor 0.1.0 · ALPHA
+# EnergyInsights · EnergyMonitor 0.1.0-alpha · ALPHA
 
 > [!WARNING]
 > **ALPHAVERSION – NUR TEILWEISE GETESTET**
@@ -35,14 +35,18 @@ cd EnergyInsights
 
 Der erste Befehl für das Skript prüft nur. Der zweite installiert bei Bedarf das neueste stabile GitHub Release. Ohne ein neueres Release ändert sich nichts. Standardmäßig bleiben Vorabversionen ausgeschlossen. Reine Commits auf main und Entwürfe werden immer ignoriert. Frühere Klone ohne Skript bei sauberem Arbeitsverzeichnis einmal mit `git pull --ff-only` ergänzen. Ein ZIP ohne Git-Historie unterstützt keine Updates. Lokale Änderungen vorab sichern. Für einen eigenen Fork REPOSITORY als Umgebungsvariable im Terminal exportieren.
 
-### Alpha, Beta und Release Candidates
+### Versionsschema
+
+Die Projektversion steht in `package.json`. Alpha-Versionen tragen den Zusatz `-alpha`, Beta-Versionen `-beta`. Stabile Versionen haben keinen Zusatz. Für jede Veröffentlichung müssen Paketversion und Git-Tag zusammenpassen. Alpha und Beta werden auf GitHub als Vorabversion markiert.
+
+### Alpha und Beta
 
 ```sh
 ./scripts/update.sh --prerelease --check  # nur prüfen
 ./scripts/update.sh --prerelease          # bei neuerer Version installieren
 ```
 
-`--alpha` ist ein Alias für `--prerelease`. Beide Optionen gelten nur für diesen Aufruf und berücksichtigen auch stabile Releases. Das Skript wählt die höchste passende SemVer-Version, unabhängig vom Veröffentlichungsdatum. Beispielsweise folgt auf `0.5.0-alpha.2` die Version `0.5.0-alpha.10`, danach `0.5.0-beta.1`, `0.5.0-rc.1` und schließlich `0.5.0`. Ohne Option werden wieder nur neuere stabile Releases angeboten. Es erfolgt kein Downgrade.
+`--alpha` ist ein Alias für `--prerelease`. Beide Optionen gelten nur für diesen Aufruf und berücksichtigen auch stabile Releases. Das Skript wählt die höchste passende SemVer-Version, unabhängig vom Veröffentlichungsdatum. Die Reihenfolge lautet `0.5.0-alpha`, `0.5.0-beta`, `0.5.0`. Ohne Option werden wieder nur neuere stabile Releases angeboten. Es erfolgt kein Downgrade.
 
 Vorabversionen können Datenverlust verursachen. Vor dem Test extern sichern. Ein Tag auf einem bereits enthaltenen Commit wird übersprungen. Für neue Releases muss die Version in package.json dem Tag ohne führendes v entsprechen. Das Git-Repository darf keine lokalen Änderungen enthalten.
 

@@ -1,4 +1,5 @@
 "use client";
+import { appVersion } from "../lib/version";
 import { useState, useEffect, FormEvent } from "react";
 import {
   Zap,
@@ -786,7 +787,7 @@ export default function App() {
               </label>
             </article>
             <article>
-              <h3>EnergyMonitor 0.1.0 · SQLite Schema 1</h3>
+              <h3>EnergyMonitor {appVersion} · SQLite Schema 1</h3>
               <p>
                 {db.meters.length} Zähler · {db.readings.length} Ablesungen ·{" "}
                 {db.contracts.length} Verträge

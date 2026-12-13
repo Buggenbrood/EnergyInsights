@@ -1,7 +1,7 @@
 services:
   app:
     build: .
-    image: ${IMAGE:-energymonitor:0.1.0}
+    image: ${IMAGE:-energymonitor:0.1.0-alpha}
     restart: unless-stopped
     ports:
       - "${BIND:-127.0.0.1}:${PORT:-3000}:3000"
