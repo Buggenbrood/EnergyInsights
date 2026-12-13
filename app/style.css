@@ -483,3 +483,65 @@ progress {
     grid-template-columns: auto minmax(0, 1fr) 5.5rem auto;
   }
 }
+.reading-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.reading-table :is(th, td) {
+  padding: 14px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  text-align: left;
+}
+.reading-table th {
+  color: var(--muted);
+  background: var(--bg);
+}
+.reading-table small {
+  display: block;
+  margin-top: 4px;
+}
+.reading-table :is(th, td):nth-child(n + 3):nth-child(-n + 5) {
+  text-align: right;
+}
+@media (max-width: 1000px) {
+  .reading-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .reading-table,
+  .reading-table tbody,
+  .reading-table tr {
+    display: block;
+  }
+  .reading-table tr {
+    border-top: 1px solid var(--line);
+    padding: 10px 0;
+  }
+  .reading-table tr td {
+    display: grid;
+    grid-template-columns: minmax(0, 35%) minmax(0, 1fr);
+    gap: 0 10px;
+    padding: 6px 0;
+    text-align: right;
+    border: none;
+  }
+  .reading-table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    text-align: left;
+  }
+  .reading-table small {
+    grid-column: 2;
+  }
+  .reading-table td:first-child {
+    font-weight: 700;
+    color: var(--accent);
+  }
+}

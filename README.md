@@ -99,6 +99,8 @@ Alternativ Node 24.22.3 mit npm verwenden. Im Projektordner npm ci, npm run buil
 
 Die Übersichten zählen alle Kalendertage von Anfang bis Ende einschließlich beider Datumsgrenzen. Die Angaben pro Zähler zeigen separat, für wie viele Tage Ablesungen und Tarife vorliegen.
 
+In **Strom**, **Gas** und **Wasser** zeigt die Tabelle „Ablesungen im Zeitraum“ die gespeicherten Ablesungen einschließlich beider Grenztage, neueste zuerst. „Alle Zähler“ enthält auch gekennzeichnete Unterzähler. Diese fließen weiterhin nicht in die Gesamtsummen ein. Die Tabelle enthält keine interpolierten Tageswerte. Verbrauch und Tagesmittel beziehen sich jeweils auf das vollständige Intervall seit dem vorherigen Stand desselben Zählers oder seinem Anfangsstand. Liegt der vorherige Stand außerhalb des Filters, kann die Summe der Zeilen vom anteiligen Verbrauch in der Übersicht abweichen.
+
 ## Sammelrechnung prüfen
 
 **Vor dem Aktualisieren** mit der bisherigen Installation `./scripts/backup.sh` ausführen und die Sicherungskennung aufbewahren. Beim ersten Öffnen werden Schema 1 und 2 automatisch auf Schema 3 aktualisiert. Bisherige Vertragsnummern bleiben erhalten, die neue Kundennummer ist zunächst leer. Für die Rückkehr zur alten Anwendung auch die passende Sicherung der vorherigen Version wiederherstellen.

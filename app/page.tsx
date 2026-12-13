@@ -5,6 +5,7 @@ import {
   overlaps,
   tariffWarning,
 } from "../lib/contracts";
+import { ReadingTable } from "./readings";
 import { Installments } from "./installments";
 import { BillEditor, BillList, Plan } from "./bills";
 import { Bill, existing, emptyItem } from "../lib/billing";
@@ -633,6 +634,9 @@ export default function App() {
                   ) : null;
                 })}
               </div>
+              {page >= 1 && page <= 3 && (
+                <ReadingTable db={db} meters={meters} start={a} end={b} />
+              )}
               <article>
                 <h3>Kosten und Abschläge</h3>
                 <p>◆ Kosten　▨ Zahlungen · je Monat</p>

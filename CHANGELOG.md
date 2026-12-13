@@ -1,5 +1,6 @@
 # Entwicklungsstand 0.2.0-alpha
 
+- Die Übersichten für Strom, Gas und Wasser zeigen Ablesungen nach Zeitraum und Zähler mit Verbrauch und Tagesmittel.
 - „Alle bezahlt“ markiert die Zahlungen eines Fälligkeitstags gemeinsam und zeigt teilweise bezahlte Termine an.
 - Monatliche Abschläge gemeinsam nach Medium und Vertrag planen, Termine prüfen und Einzelzahlungen per Haken als bezahlt markieren.
 - Tarifversionen können ohne Enddatum angelegt oder korrigiert werden. Sie enden dann mit dem Vertrag. Überschneidungen werden beim Ausfüllen angezeigt.

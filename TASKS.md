@@ -47,3 +47,4 @@ Optionales Tarifende beim Anlegen und Korrigieren ergänzt. Berechnung und Anzei
 Monatliche Abschlagsmaske mit Vertragsgrenzen, Vorschau, Terminprüfung und Bezahlt-Haken ergänzt. Individuelle Zahlungspläne bleiben verfügbar. 29 Unit-Tests und Typprüfung bestanden.
 Migration, Sicherung, Produktionsbuild und Browser-Test bestanden. Drei Medien über drei Monate, 375 Pixel Dialogbreite, Statuswechsel nach Neuladen und Rücknahme geprüft.
 Sammelhaken pro Fälligkeitsdatum mit Teilstatus, Prüfung auf zwischenzeitliche Statusänderungen und Ausschluss von Erstattungen. 29 Unit-Tests, Typprüfung, Produktionsbuild und Browser-Test mit mobiler Ansicht, Neuladen und Tastatur bestanden.
+Ablesetabellen für Strom, Gas und Wasser mit Zeitraum- und Zählerfilter ergänzt. 29 Unit-Tests, Typprüfung, Produktionsbuild und Browser-Test für Grenztage, vorherigen Stand außerhalb des Filters, Schätzung, Unterzähler, leeren Zeitraum und Mobilansicht bestanden.

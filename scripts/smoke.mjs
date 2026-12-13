@@ -435,6 +435,71 @@ Strom 20,00 0% 0,00 20,00</pre>`);
   const cleared = await getPayments();
   expect(cleared.filter((r) => r.status === "Bezahlt")).toHaveLength(0);
   expect(cleared.filter((r) => r.status === "Erstattung")).toHaveLength(1);
+  expect(
+    (
+      await send("meters", {
+        name: "Garten",
+        medium: "Wasser",
+        number: "G4",
+        start: "2024-01-01",
+        initial: "0",
+        interval: 30,
+        role: "Unterzähler",
+        status: "Aktiv",
+        limitValue: "0",
+        note: "",
+      })
+    ).ok(),
+  ).toBeTruthy();
+  for (const [meter, date, value] of [
+    [2, "2024-01-15", "10"],
+    [2, "2024-02-01", "21.5"],
+    [2, "2024-02-15", "25"],
+    [2, "2024-02-16", "30"],
+    [3, "2024-02-01", "1234.125"],
+    [4, "2024-02-04", "5"],
+  ]) {
+    expect(
+      (
+        await send("readings", {
+          ...reading,
+          meter,
+          date,
+          value,
+          kind: meter === 3 ? "Geschätzt" : "Abgelesen",
+        })
+      ).ok(),
+    ).toBeTruthy();
+  }
+  await p.reload();
+  await click("Strom");
+  await p.getByLabel("Von").fill("2024-02-01");
+  await p.getByLabel("Bis").fill("2024-02-01");
+  const rows = p.locator(".reading-table tbody tr");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("41 kWh");
+  await click("Gas");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("1.234,125 m³");
+  await expect(rows).toContainText("Geschätzt");
+  await click("Wasser");
+  await p.getByLabel("Bis").fill("2024-02-15");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(1)).toContainText("Unterzähler");
+  await p.getByLabel("Zähler", { exact: true }).selectOption("2");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("15.02.2024");
+  await expect(rows.last()).toContainText("11,5 m³");
+  await expect(rows.last()).toContainText("seit 15.01.2024 · 17 Tage");
+  await p.setViewportSize({ width: 375, height: 800 });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    375,
+  );
+  await p.getByLabel("Von").fill("2024-02-02");
+  await p.getByLabel("Bis").fill("2024-02-14");
+  await expect(p.locator("main")).toContainText(
+    "Für diese Auswahl liegen keine Ablesungen vor.",
+  );
   console.log("OK", dir);
 } finally {
   await browser?.close();
