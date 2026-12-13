@@ -352,3 +352,11 @@ progress {
     padding-left: 260px;
   }
 }
+
+.period-count {
+  color: var(--muted);
+  font-size: 14px;
+}
+.period-count b {
+  color: var(--accent);
+}

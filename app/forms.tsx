@@ -1,3 +1,4 @@
+import { displayPrice, priceUnit } from "../lib/units";
 import { Data, Row } from "../lib/calc";
 export const media = ["Strom", "Gas", "Wasser"];
 export const labels: Row = {
@@ -63,7 +64,7 @@ export const fields: Record<string, Field[]> = {
     contract,
     start,
     end,
-    ["price", "Arbeitspreis €/kWh oder €/m³ Wasser", "number"],
+    ["price", "Arbeitspreis", "number"],
     ["base", "Grundpreis €", "number", zero],
     ["unit", "Grundpreis je", ["Monat", "Tag", "Jahr"]],
     ["heat", "Brennwert Gas (kWh/m³)", "number"],
@@ -111,6 +112,23 @@ export function Fields({
       {fields[k].map(([key, title, type = "text", fallback]) => {
         const value =
           initial[key] ?? fallback ?? (type === "date" ? today() : "");
+        if (key === "price") {
+          if (!medium) return null;
+          const unit = priceUnit(medium);
+          return (
+            <label key={unit}>
+              {title} ({unit})
+              <input
+                required
+                type="number"
+                name={medium === "Wasser" ? "price" : "priceCents"}
+                min="0"
+                step={medium === "Wasser" ? "0.00000001" : "0.000001"}
+                defaultValue={value ? displayPrice(value, medium) : ""}
+              />
+            </label>
+          );
+        }
         if (k === "tariffs" && initial.id && key === "contract") {
           const linked = db.contracts.find((c) => c.id === initial.contract);
           return (

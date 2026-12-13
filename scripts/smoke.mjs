@@ -105,6 +105,8 @@ try {
   await click("Verträge und Tarife");
   await click("Tarif korrigieren");
   await expect(p.locator("[name=base]")).toHaveValue("10");
+  await expect(p.getByLabel("Arbeitspreis (ct/kWh)")).toHaveValue("30");
+  await fill("priceCents", "32.5");
   await fill("base", "15.50");
   await fill("end", "2024-02-01");
   await click("Speichern");
@@ -114,8 +116,12 @@ try {
   await p.locator("dialog").waitFor({ state: "hidden" });
   await p.getByText("Korrekturen (1)").click();
   await expect(p.locator("details")).toContainText("10 → 15,50");
+  await expect(p.locator("details")).toContainText("30 → 32,5");
+  await expect(p.locator("main")).toContainText("32,5 ct/kWh");
   const saved = await (await p.request.get(origin + "/api")).json();
-  expect(saved.tariffs).toEqual([{ id: 1, ...tariff, base: "15.50" }]);
+  expect(saved.tariffs).toEqual([
+    { id: 1, ...tariff, price: "0.325", base: "15.50" },
+  ]);
   expect(saved.corrections).toHaveLength(1);
   const body = Buffer.from("%PDF-1.4 test").toString("base64");
   const upload = await p.request.post(origin + "/api", {
@@ -146,9 +152,14 @@ try {
       "base64",
     ),
   ).toBe(body);
+  await p.getByLabel("Von").fill("2025-09-26");
+  await p.getByLabel("Bis").fill("2026-10-13");
+  await expect(p.locator(".period-count")).toContainText("383 Tage");
   await p.getByLabel("Von").fill(dates.start);
+  await p.getByLabel("Bis").fill(dates.start);
+  await expect(p.locator(".period-count")).toContainText("1 Tag");
   await p.getByLabel("Bis").fill(dates.end);
-  await expect(p.locator("main")).toContainText("24,80");
+  await expect(p.locator("main")).toContainText("25,58");
   for (const width of [1280, 375]) {
     await p.setViewportSize({ width, height: 900 });
     expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(

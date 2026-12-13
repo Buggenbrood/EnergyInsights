@@ -31,3 +31,5 @@ Paketversion vereinheitlicht. Anzeige, Updatevergleich und Backup-Metadaten bezi
 LAN-Zugriff über --bind für Neuinstallationen ergänzt. Private IPv4-Adresse, Compose-Konfiguration und Schutz vorhandener .env mit simuliertem Containerstart geprüft. Erreichbarkeit auf dem Zielserver ungeprüft.
 Tarifkorrekturen im bestehenden Zeitraum mit Änderungsprotokoll umgesetzt. Preiswechsel mit automatischem Abschluss des Vorgängers weiterhin offen.
 Browserprüfung bestanden. Korrektur des Grundpreises, ungültiges Enddatum, Änderungshistorie und Kosten nach Neustart geprüft.
+Arbeitspreise für Strom und Gas in ct/kWh einschließlich Korrekturverlauf und Tagesanzahl in Übersichten umgesetzt. API und SQLite behalten EUR bei. Rechentests einschließlich Schaltjahr, Zeitumstellung und Einzeltag bestanden.
+Produktionsbuild und Browserprüfung mit bestehendem Tarif, Preisänderung, Neustart sowie Zeiträumen von 383 Tagen und einem Tag bestanden.

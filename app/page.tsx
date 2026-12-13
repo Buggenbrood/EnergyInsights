@@ -1,4 +1,11 @@
 "use client";
+import {
+  centsToEuro,
+  displayPrice,
+  duration,
+  periodDays,
+  priceUnit,
+} from "../lib/units";
 import { appVersion } from "../lib/version";
 import { useState, useEffect, FormEvent } from "react";
 import {
@@ -137,6 +144,10 @@ export default function App() {
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
+    if (form === "tariffs" && typeof data.priceCents === "string") {
+      data.price = centsToEuro(data.priceCents);
+      delete data.priceCents;
+    }
     const password = String(data.password);
     delete data.password;
     post(
@@ -241,11 +252,12 @@ export default function App() {
     (m) => (!medium || m.medium === medium) && (!mid || m.id === mid),
   );
   const main = meters.filter((m) => mid || m.role === "Hauptzähler");
+  const daysSelected = periodDays(a, b);
   const valid =
     a &&
     b &&
     a <= b &&
-    day(b) - day(a) < 3660 &&
+    daysSelected <= 3660 &&
     a >= "1900-01-01" &&
     b <= "2200-12-31";
   const totals = (x: string, y: string) =>
@@ -295,12 +307,17 @@ export default function App() {
       </div>
     );
   }
-  function corrections(id: string) {
+  function corrections(id: string, medium: string) {
     const changes = db.corrections.flatMap((entry) => {
       const { old, new: revised } = JSON.parse(entry.record);
       if (String(old.id) !== id) return [];
       const display = (key: string, value: string) =>
-        key === "start" || key === "end" ? de(value) : value.replace(".", ",");
+        key === "start" || key === "end"
+          ? de(value)
+          : (key === "price" ? displayPrice(value, medium) : value).replace(
+              ".",
+              ",",
+            );
       return (
         <section key={entry.id}>
           <small>
@@ -312,8 +329,9 @@ export default function App() {
           {fields.tariffs.map(([key, title]) =>
             old[key] !== revised[key] && key !== "contract" ? (
               <p key={key}>
-                {title} · {display(key, old[key])} →{" "}
-                {display(key, revised[key])}
+                {title}
+                {key === "price" && " (" + priceUnit(medium) + ")"} ·{" "}
+                {display(key, old[key])} → {display(key, revised[key])}
               </p>
             ) : null,
           )}
@@ -341,6 +359,9 @@ export default function App() {
             {r.name || c?.name} ·{" "}
             {r.date ? de(r.date) : de(r.start) + " – " + de(r.end)}
           </h3>
+          {r.start && r.end && (
+            <small>{duration(periodDays(r.start, r.end))}</small>
+          )}
           <p>
             {m?.name} · {r.number || r.status || "Tarif"} {r.provider} {r.note}
           </p>
@@ -348,9 +369,9 @@ export default function App() {
             add("tariffs", { contract: r.id, start: r.start, end: r.end })}
           {k === "tariffs" && (
             <p>
-              {fmt(r.price, 6)} € je {m?.medium === "Wasser" ? "m³" : "kWh"} +{" "}
-              {eur(r.base)} je {r.unit} · zusätzlich {r.tax} % USt. · Gebühren{" "}
-              {eur(r.fees)} · Bonus {eur(r.bonus)}{" "}
+              {displayPrice(r.price, m!.medium).replace(".", ",")}{" "}
+              {priceUnit(m!.medium)} + {eur(r.base)} je {r.unit} · zusätzlich{" "}
+              {r.tax} % USt. · Gebühren {eur(r.fees)} · Bonus {eur(r.bonus)}{" "}
               {m?.medium === "Gas" && " · " + r.heat + " × " + r.factor}
               {m?.medium === "Wasser" && " · Abwasser " + eur(r.sewer) + "/m³"}
             </p>
@@ -369,13 +390,13 @@ export default function App() {
                 {eur(v.paid.minus(v.cost))} · Kostendifferenz{" "}
                 {eur(new D(r.total).minus(v.cost))}
               </p>
-              {(v.missing || v.covered < day(r.end) - day(r.start) + 1) && (
+              {(v.missing || v.covered < periodDays(r.start, r.end)) && (
                 <strong>Daten unvollständig</strong>
               )}
             </>
           )}
           {actions(k, r)}
-          {k === "tariffs" && corrections(r.id)}
+          {k === "tariffs" && corrections(r.id, m!.medium)}
         </article>
       );
     });
@@ -507,6 +528,11 @@ export default function App() {
             )}
           </div>
         )}
+        {shared && valid && (
+          <div className="period-count" role="status">
+            Betrachteter Zeitraum · <b>{duration(daysSelected)}</b>
+          </div>
+        )}
         {shared &&
           (!valid ? (
             <article>
@@ -541,9 +567,9 @@ export default function App() {
               <p>
                 Tageswerte linear verteilt, einschließlich Schätzungen.{" "}
                 {mid ? "Einzelzähler." : "Nur Hauptzähler."}{" "}
-                {current.some(
-                  (v) => v.missing || v.covered < day(b) - day(a) + 1,
-                ) && <strong>Mess- oder Tariflücken · Teilsummen</strong>}
+                {current.some((v) => v.missing || v.covered < daysSelected) && (
+                  <strong>Mess- oder Tariflücken · Teilsummen</strong>
+                )}
               </p>
               <div className="grid">
                 {media.map((s, i) => {
@@ -604,9 +630,9 @@ export default function App() {
                   <article key={m.id}>
                     <h3>{m.name}</h3>
                     <p>
-                      {v.covered} Tage erfasst · {v.priced} tarifiert ·
-                      Verbrauchskosten {eur(v.variable)} · Fixkosten inkl. Boni{" "}
-                      {eur(v.fixed)}
+                      {duration(v.covered)} erfasst · {duration(v.priced)}{" "}
+                      tarifiert · Verbrauchskosten {eur(v.variable)} · Fixkosten
+                      inkl. Boni {eur(v.fixed)}
                     </p>
                     {!!v.covered && (
                       <p>
@@ -704,12 +730,12 @@ export default function App() {
               .map((c) => {
                 const m = db.meters.find((m) => m.id === c.meter)!;
                 const v = calculate(db, m, c.start, c.end, c.id),
-                  days = day(c.end) - day(c.start) + 1;
+                  days = periodDays(c.start, c.end);
                 const n = day(latest(m).date) - day(c.start);
                 return (
                   <article key={c.id}>
                     <h3>
-                      {c.name} · bis {de(c.end)}
+                      {c.name} · bis {de(c.end)} · {duration(days)}
                     </h3>
                     {n <= 0 || v.priced !== n ? (
                       <p>Keine vollständige Datenbasis</p>
