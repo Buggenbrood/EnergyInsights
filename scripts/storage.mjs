@@ -18,24 +18,27 @@ function signature(file) {
     .update(readFileSync(file))
     .digest("hex");
 }
-async function create() {
+async function create(recovery = false) {
   if (!existsSync(secret))
     writeFileSync(secret, randomBytes(32), { mode: 0o600, flag: "wx" });
   const name = Date.now() + "-" + randomBytes(4).toString("hex");
   const file = root + name + ".sqlite";
   const db = new DatabaseSync(live, { readOnly: true });
-  check(db);
+  if (!recovery) check(db);
   await backup(db, file);
   db.close();
   const copy = new DatabaseSync(file);
-  copy.exec("PRAGMA journal_mode=DELETE; DELETE FROM sessions");
-  check(copy);
+  copy.exec("PRAGMA journal_mode=DELETE");
+  if (!recovery) {
+    copy.exec("DELETE FROM sessions");
+    check(copy);
+  }
   copy.close();
   writeFileSync(
     file + ".json",
     JSON.stringify({
       name,
-      schema: 1,
+      schema: recovery ? "recovery" : 1,
       version: "0.1.0",
       created: new Date(),
       hmac: signature(file),
@@ -45,7 +48,7 @@ async function create() {
   console.log("Sicherung", name);
 }
 if (action === "backup") await create();
-else if (action === "restore" && /^\d{13}-[a-f0-9]{8}$/.test(id)) {
+else if (["restore", "rollback"].includes(action) && /^\d{13}-[a-f0-9]{8}$/.test(id)) {
   const file = root + id + ".sqlite",
     meta = JSON.parse(readFileSync(file + ".json", "utf8"));
   if (meta.schema !== 1 || meta.name !== id || signature(file) !== meta.hmac)
@@ -53,7 +56,7 @@ else if (action === "restore" && /^\d{13}-[a-f0-9]{8}$/.test(id)) {
   const source = new DatabaseSync(file, { readOnly: true });
   check(source);
   if (existsSync(live)) {
-    await create();
+    await create(action === "rollback");
     const target = new DatabaseSync(live);
     target.exec("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE");
     target.close();

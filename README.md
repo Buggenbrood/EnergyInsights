@@ -9,7 +9,37 @@
 
 EnergyMonitor erfasst Strom-, Gas- und Wasserverbrauch für einen Haushalt und speichert die Daten lokal in SQLite.
 
-## Installation
+## Automatische Installation
+
+Unter Debian oder Ubuntu auf AMD64 oder ARM64 das [Installationsskript](https://raw.githubusercontent.com/Buggenbrood/EnergyInsights/main/scripts/install.sh) herunterladen und im gewünschten übergeordneten Verzeichnis ausführen. Für die Systempakete und ggf. Docker wird sudo oder root benötigt. Das Skript als normaler Benutzer aus einem vertrauenswürdigen Verzeichnis starten.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Buggenbrood/EnergyInsights/main/scripts/install.sh -o install.sh
+# Vor der Ausführung die heruntergeladene Datei prüfen.
+bash install.sh
+```
+
+Ohne curl die verlinkte Datei im Browser speichern und mit Bash ausführen. Im bereits geklonten Projekt genügt `./scripts/install.sh`. Das Skript installiert bei Bedarf Git, Python 3, Docker Engine, Buildx und Compose aus den Systemquellen und dem signierten Docker-Paketarchiv. Es entfernt keine konkurrierenden Docker-Pakete. Konflikte müssen vorab aufgelöst werden. Ein funktionierendes Docker mit Compose und Buildx wird weiterverwendet.
+
+Das Skript klont den aktuellen Alpha-Stand nach ./EnergyInsights (optional INSTALL_DIR setzen), baut die Anwendung mit npm ci im Container und wartet auf den Healthcheck. Node.js und SQLite werden auf dem Host nicht benötigt. Im Browser http://127.0.0.1:3000 öffnen. Beim ersten Start ist Internetzugriff erforderlich.
+
+## Updates aus GitHub Releases
+
+Im installierten Git-Klon auf dem Host ausführen. Die App muss mit demselben Compose-Projekt und derselben .env laufen.
+
+```sh
+cd EnergyInsights
+./scripts/update.sh --check
+./scripts/update.sh
+```
+
+Der erste Befehl für das Skript prüft nur. Der zweite installiert bei Bedarf das neueste stabile GitHub Release. Ohne ein neueres Release ändert sich nichts. Commits auf main, Entwürfe und Vorabversionen lösen kein Update aus. Frühere Klone ohne Skript bei sauberem Arbeitsverzeichnis einmal mit `git pull --ff-only` ergänzen. Ein ZIP ohne Git-Historie unterstützt keine Updates. Lokale Änderungen vorab sichern. Für einen eigenen Fork REPOSITORY als Umgebungsvariable im Terminal exportieren.
+
+Das Skript prüft Tag, GitHub-Commit, Abstammung und Paketversion vor dem Wechsel. Es vertraut dem konfigurierten GitHub-Repository. Eine unabhängige Signaturprüfung des Release-Autors erfolgt nicht. Das Image wird lokal gebaut. Danach stoppt das Skript die App kurz, sichert SQLite einschließlich Dokumenten und startet die neue Version mit dem bisherigen Volume. Erst nach erfolgreichem Healthcheck wird der Git-Stand aktualisiert.
+
+Während des Updates keine Änderungen vornehmen. Bei fehlgeschlagenem Start versucht das Skript den alten Datenbankstand und das bisherige Image wiederherzustellen. Änderungen seit der Sicherung können dabei verloren gehen. Eine zusätzliche Wiederherstellungskopie kann Sitzungsdaten enthalten und muss vertraulich bleiben. Bei unterbrochenem Rollback die ausgegebene Sicherungskennung aufbewahren und vor einem Neustart Image und Volume prüfen. Vor größeren Updates zusätzlich extern sichern.
+
+## Manuelle Installation
 
 Aus dem entpackten Projektverzeichnis mit Docker Engine und Compose v2 starten. Alternativ das Repository mit `git clone https://github.com/Buggenbrood/EnergyInsights.git` klonen und mit `cd EnergyInsights` ins Projekt wechseln. Für den ersten Build sind Internetzugang und mehrere GB freier Speicher erforderlich.
 
