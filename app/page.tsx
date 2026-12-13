@@ -152,9 +152,13 @@ export default function App() {
       await load();
       edit();
       next(0);
-      tell("Gespeichert");
+      tell(
+        action === "changePassword"
+          ? "Passwort geändert. Bitte erneut anmelden."
+          : "Gespeichert",
+      );
       setTimeout(() => tell(""), 2500);
-      if (action === "logout") {
+      if (action === "logout" || action === "changePassword") {
         go(0);
         choose("");
         filterBy("");
@@ -172,6 +176,17 @@ export default function App() {
     if (form === "tariffs" && typeof data.priceCents === "string") {
       data.price = centsToEuro(data.priceCents);
       delete data.priceCents;
+    }
+    if (form === "changePassword") {
+      if (data.newPassword !== data.repeatPassword)
+        return fail("Die neuen Passwörter stimmen nicht überein.");
+      return void post(
+        "changePassword",
+        { newPassword: data.newPassword },
+        form,
+        undefined,
+        String(data.password),
+      );
     }
     const password = String(data.password);
     delete data.password;
@@ -215,6 +230,7 @@ export default function App() {
                 ? "Zugang sichern"
                 : "Dein Haushalt"}
           </h1>
+          {login && toast && <p role="status">{toast}</p>}
           <form onSubmit={submit}>
             {setup && (
               <div hidden={!!step}>
@@ -248,6 +264,7 @@ export default function App() {
                     autoComplete={login ? "current-password" : "new-password"}
                     name="password"
                     minLength={12}
+                    maxLength={256}
                     required
                   />
                 </label>
@@ -945,6 +962,12 @@ export default function App() {
               </label>
             </article>
             <article>
+              <h3>Sicherheit</h3>
+              <button onClick={() => edit("changePassword")}>
+                Passwort ändern
+              </button>
+            </article>
+            <article>
               <h3>Datenaustausch</h3>
               <a href="/api" download="haushalt.json">
                 Haushaltsdaten als JSON herunterladen
@@ -1108,18 +1131,20 @@ export default function App() {
         >
           <div className="title">
             <h2>
-              {form === "monthly"
-                ? "Abschläge planen"
-                : form === "bill"
-                  ? initial.id
-                    ? "Rechnung bearbeiten"
-                    : "Jahresabrechnung"
-                  : form === "schedule"
-                    ? "Zahlungsplan anlegen"
-                    : form === "tariffs" && initial.id
-                      ? "Tarif korrigieren"
-                      : labels[form] +
-                        (initial.id ? " bearbeiten" : " erfassen")}
+              {form === "changePassword"
+                ? "Passwort ändern"
+                : form === "monthly"
+                  ? "Abschläge planen"
+                  : form === "bill"
+                    ? initial.id
+                      ? "Rechnung bearbeiten"
+                      : "Jahresabrechnung"
+                    : form === "schedule"
+                      ? "Zahlungsplan anlegen"
+                      : form === "tariffs" && initial.id
+                        ? "Tarif korrigieren"
+                        : labels[form] +
+                          (initial.id ? " bearbeiten" : " erfassen")}
             </h2>
             <button
               className="soft"
@@ -1129,7 +1154,49 @@ export default function App() {
               <X size={18} />
             </button>
           </div>
-          {form === "monthly" ? (
+          {form === "changePassword" ? (
+            <form onSubmit={submit}>
+              <label>
+                Bisheriges Passwort
+                <input
+                  name="password"
+                  type="password"
+                  required
+                  minLength={12}
+                  maxLength={256}
+                  autoComplete="current-password"
+                />
+              </label>
+              <label>
+                Neues Passwort · 12 bis 256 Zeichen
+                <input
+                  name="newPassword"
+                  type="password"
+                  required
+                  minLength={12}
+                  maxLength={256}
+                  autoComplete="new-password"
+                />
+              </label>
+              <label>
+                Neues Passwort wiederholen
+                <input
+                  name="repeatPassword"
+                  type="password"
+                  required
+                  minLength={12}
+                  maxLength={256}
+                  autoComplete="new-password"
+                />
+              </label>
+              <p>
+                Alle Geräte werden abgemeldet. Melde dich anschließend mit dem
+                neuen Passwort an.
+              </p>
+              <strong role="alert">{error}</strong>
+              <button disabled={busy}>Passwort speichern</button>
+            </form>
+          ) : form === "monthly" ? (
             <Installments
               db={db}
               error={error}

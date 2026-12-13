@@ -17,6 +17,7 @@ jobs:
       - run: node scripts/test-storage.mjs
       - run: node scripts/test-migration.mjs
       - run: python3 -B scripts/test-update.py
+      - run: python3 -B scripts/test-password.py
       - run: bash -n scripts/install.sh && bash -n scripts/update.sh
       - run: npm run build
       - run: npx playwright install --with-deps chromium

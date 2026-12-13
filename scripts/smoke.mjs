@@ -500,6 +500,47 @@ Strom 20,00 0% 0,00 20,00</pre>`);
   await expect(p.locator("main")).toContainText(
     "Für diese Auswahl liegen keine Ablesungen vor.",
   );
+  await p.setViewportSize({ width: 1280, height: 800 });
+  const other = await browser.newContext();
+  const auth = (action, password, data = {}) =>
+    other.request.post(origin + "/api", {
+      headers: { Origin: origin },
+      data: { action, password, data },
+    });
+  const changed = randomUUID();
+  expect(
+    (await auth("changePassword", pass, { newPassword: changed })).status(),
+  ).toBe(400);
+  expect((await auth("login", pass)).ok()).toBeTruthy();
+  expect(
+    (await auth("changePassword", pass, { newPassword: "kurz" })).status(),
+  ).toBe(400);
+  await click("Einstellungen");
+  await click("Passwort ändern");
+  await fill("password", randomUUID());
+  await fill("newPassword", changed);
+  await fill("repeatPassword", randomUUID());
+  await click("Passwort speichern");
+  await expect(p.locator("dialog [role=alert]")).toContainText(
+    "stimmen nicht überein",
+  );
+  await fill("repeatPassword", changed);
+  await click("Passwort speichern");
+  await expect(p.locator("dialog [role=alert]")).toContainText(
+    "bisherige Passwort",
+  );
+  await fill("password", pass);
+  await click("Passwort speichern");
+  await expect(p.getByText("Willkommen zurück")).toBeVisible();
+  expect(await (await other.request.get(origin + "/api")).json()).toEqual({
+    login: true,
+  });
+  expect((await auth("login", pass)).status()).toBe(400);
+  await fill("password", changed);
+  await click("Anmelden");
+  await p.locator("header").waitFor();
+  expect(await getPayments()).toHaveLength(13);
+  await other.close();
   console.log("OK", dir);
 } finally {
   await browser?.close();

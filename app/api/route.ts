@@ -1,11 +1,12 @@
 import { newerStable } from "../../lib/version";
 import { NextRequest, NextResponse } from "next/server";
+import { randomBytes, createHash } from "node:crypto";
 import {
-  randomBytes,
-  scryptSync,
-  timingSafeEqual,
-  createHash,
-} from "node:crypto";
+  matchesPassword,
+  passwordHash,
+  replacePassword,
+  validPassword,
+} from "../../lib/password";
 import { z } from "zod";
 import {
   open,
@@ -121,23 +122,22 @@ export async function POST(req: NextRequest) {
     const { action, key, data, row, password } = await req.json();
     db.exec("BEGIN IMMEDIATE");
     let token = "";
-    if (action === "setup" || action === "login") {
+    if (
+      action === "setup" ||
+      action === "login" ||
+      action === "changePassword"
+    ) {
+      const changing = action === "changePassword";
+      if (changing && !authorized(req))
+        throw new Invalid("Sitzung abgelaufen. Bitte neu laden.");
       attempts = attempts.filter((t) => Date.now() - t < 60000);
       if (attempts.length >= 6) throw new Invalid("Bitte eine Minute warten");
       attempts.push(Date.now());
-      const pass = z.string().min(12).max(256).parse(password);
+      if (!validPassword(password))
+        throw new Invalid("Das Passwort muss 12 bis 256 Zeichen lang sein.");
       const home = db.prepare("SELECT hash FROM home").get();
-      const salt = home
-        ? String(home.hash).split(".")[0]
-        : randomBytes(16).toString("hex");
-      const hash =
-        salt +
-        "." +
-        scryptSync(pass, salt, 64, {
-          N: 131072,
-          maxmem: 256 * 1024 * 1024,
-        }).toString("hex");
       if (!home && action === "setup") {
+        const hash = passwordHash(password);
         const h = household.parse(data);
         db.prepare("INSERT INTO home VALUES(1,?,?,?,?,?)").run(
           h.name,
@@ -148,17 +148,31 @@ export async function POST(req: NextRequest) {
         );
       } else if (
         !home ||
-        action !== "login" ||
-        !timingSafeEqual(Buffer.from(hash), Buffer.from(String(home.hash)))
+        action === "setup" ||
+        !matchesPassword(password, home.hash)
       )
-        throw new Invalid("Anmeldung fehlgeschlagen");
+        throw new Invalid(
+          changing
+            ? "Das bisherige Passwort stimmt nicht."
+            : "Anmeldung fehlgeschlagen",
+        );
       attempts = [];
-      token = randomBytes(32).toString("hex");
-      db.prepare("DELETE FROM sessions WHERE expires<=?").run(Date.now());
-      db.prepare("INSERT INTO sessions VALUES(?,?)").run(
-        digest(token),
-        Date.now() + 43200000,
-      );
+      if (changing) {
+        if (!validPassword(data?.newPassword))
+          throw new Invalid(
+            "Das neue Passwort muss 12 bis 256 Zeichen lang sein.",
+          );
+        if (data.newPassword === password)
+          throw new Invalid("Bitte ein anderes Passwort wählen.");
+        replacePassword(db, data.newPassword);
+      } else {
+        token = randomBytes(32).toString("hex");
+        db.prepare("DELETE FROM sessions WHERE expires<=?").run(Date.now());
+        db.prepare("INSERT INTO sessions VALUES(?,?)").run(
+          digest(token),
+          Date.now() + 43200000,
+        );
+      }
     } else {
       if (!authorized(req))
         throw new Invalid("Sitzung abgelaufen. Bitte neu laden.");
@@ -220,7 +234,7 @@ export async function POST(req: NextRequest) {
     }
     db.exec("COMMIT");
     const res = json({ ok: true });
-    if (token || action === "logout")
+    if (token || action === "logout" || action === "changePassword")
       res.cookies.set("session", token, {
         httpOnly: true,
         sameSite: "strict",

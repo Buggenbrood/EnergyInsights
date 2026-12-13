@@ -88,7 +88,7 @@ Alternativ Node 24.22.3 mit npm verwenden. Im Projektordner npm ci, npm run buil
 
 ## Bedienung
 
-1. Haushalt und Passwort einrichten. Passwort sicher verwahren, es gibt keine Passwortwiederherstellung.
+1. Haushalt und Passwort einrichten. Passwort sicher verwahren. Bei Verlust ist ein lokaler Reset möglich.
 2. Unter Zähler einen Anfangsstand am Anfangstag eintragen. Strom wird in kWh, Gas und Wasser in m³ erfasst. Unterzähler zählen nur in der Einzelansicht. Bei einem Wechsel den Endstand erfassen, alten Zähler archivieren und neuen mit eigenem Anfangswert anlegen. Archivierte Messwerte bleiben in den Summen. Überlaufgrenze nur für echte Rollenzähler setzen, etwa 100000 bei fünf Stellen.
 3. Über Ablesung einen späteren Stand erfassen. Ein Stand pro Zähler und Kalendertag. Die App interpretiert Stände als Tagesbeginn. Vom 1. Januar bis zum 1. Februar wird die Differenz gleichmäßig auf die 31 Januartage verteilt. Geschätzte und interpolierte Werte fließen ein. Keine Extrapolation fehlender Messungen in der Kostenansicht.
 4. Der Versorger ist erforderlich. Kundennummer und Vertragsnummer sind unabhängig voneinander optional und können später ergänzt werden. Für einen unbefristeten Vertrag das Enddatum leer lassen. Auch bei bestehenden Verträgen lässt sich das Ende entfernen oder später ergänzen. Überschneiden sich zwei Verträge am selben Zähler, nennt die Warnung den betroffenen Vertrag. Zum Wechsel den bisherigen Vertrag spätestens am Vortag beenden. Tarifversionen ohne eigenes Enddatum gelten bis zum Vertragsende oder bei unbefristeten Verträgen auf unbestimmte Zeit. Ein ausdrücklich gesetztes Tarifende darf nicht nach dem Vertragsende liegen. Bei einem reinen Tarifwechsel den Vertrag behalten. Überschneidungen innerhalb eines Vertrags verhindern das Speichern. Bestehende Laufzeiten werden nicht automatisch gekürzt. Bei Eingabefehlern unter **Verträge und Tarife → Tarifhistorie → Tarif korrigieren** den gespeicherten Wert ändern und speichern. Die Kosten werden für den gesamten betroffenen Zeitraum neu berechnet. Unter **Korrekturen** bleiben Zeitpunkt und geänderte Werte nachvollziehbar. Der Vertrag bleibt zugeordnet. Bei einer tatsächlichen Preisänderung nur das Enddatum des bisherigen Tarifs auf den Vortag setzen und eine neue Tarifversion ab dem Stichtag anlegen.
@@ -100,6 +100,20 @@ Alternativ Node 24.22.3 mit npm verwenden. Im Projektordner npm ci, npm run buil
 Die Übersichten zählen alle Kalendertage von Anfang bis Ende einschließlich beider Datumsgrenzen. Die Angaben pro Zähler zeigen separat, für wie viele Tage Ablesungen und Tarife vorliegen.
 
 In **Strom**, **Gas** und **Wasser** zeigt die Tabelle „Ablesungen im Zeitraum“ die gespeicherten Ablesungen einschließlich beider Grenztage, neueste zuerst. „Alle Zähler“ enthält auch gekennzeichnete Unterzähler. Diese fließen weiterhin nicht in die Gesamtsummen ein. Die Tabelle enthält keine interpolierten Tageswerte. Verbrauch und Tagesmittel beziehen sich jeweils auf das vollständige Intervall seit dem vorherigen Stand desselben Zählers oder seinem Anfangsstand. Liegt der vorherige Stand außerhalb des Filters, kann die Summe der Zeilen vom anteiligen Verbrauch in der Übersicht abweichen.
+
+## Passwort ändern oder zurücksetzen
+
+Unter **Einstellungen → Sicherheit → Passwort ändern** das bisherige Passwort und zweimal das neue Passwort eingeben. Ein anderes Passwort mit 12 bis 256 Zeichen wählen. Über das Netzwerk HTTPS verwenden.
+
+Bei vergessenem Passwort auf dem Server im Installationsverzeichnis ein interaktives Terminal öffnen. Für Docker Compose muss der Dienst `app` laufen. Der folgende Befehl fragt das neue Passwort zweimal verdeckt ab.
+
+```bash
+./scripts/reset-password.sh
+```
+
+Alternativ direkt im Compose-Projekt `docker compose exec app node scripts/reset-password.mjs` ausführen. Bei einer Installation ohne Docker im Projektverzeichnis als Benutzer der Anwendung mit Node.js 24.22.3 `node scripts/reset-password.mjs` starten. Ein vorhandener Haushalt ist erforderlich. Das Passwort niemals als Argument übergeben. Strg+C bricht die Eingabe ab.
+
+Beide Wege ändern den Passwort-Hash und beenden alle Sitzungen gemeinsam in einer SQLite-Transaktion. Danach im Browser neu laden und erneut anmelden. Die Verbrauchsdaten bleiben erhalten. Nach Wiederherstellung eines älteren Backups kann dessen damaliges Passwort wieder gelten.
 
 ## Sammelrechnung prüfen
 
@@ -137,6 +151,8 @@ Unter **Abschlagszahlungen → Zahlungsplan anlegen** Einzeltermine ergänzen od
 ## Datenaustausch und API
 
 Für gemeinsame Rechnungen akzeptiert POST /api die Aktion `bill` mit `data.number`, `data.items` und `data.plan`. Die Abschnitte unter `items` enthalten Vertrags-ID, Medium, Zeitraum, Beträge und die Liste `positions`. Eine eigenständige Terminserie verwendet die Aktion `schedule` mit leerer Abschnittsliste. Die Aktion `monthly` verwendet dieselben Felder und prüft zusätzlich die Vertragslaufzeit und Centgenauigkeit. Mit `paymentStatus` wechselt eine Zahlung anhand von `row` (ID) und `data.status` (bisheriger Status) zwischen ausstehend und bezahlt. Mit `paymentDateStatus` wird der gesamte Termin in einer Transaktion aktualisiert. Die Aktion erwartet `data.date`, `data.paid` (Boolean) und `data.payments` mit ID und bisherigem Status (`id`, `status`) aller Zahlungen außer Erstattungen an diesem Termin. Jede Zahlung hat `contract`, `date` und `amount`. Die Feldtypen stehen in lib/billing.ts, die serverseitigen Grenzen in lib/db.ts. Alle Zeilen eines Aufrufs werden gemeinsam übernommen oder verworfen.
+
+Die Aktion `changePassword` erfordert eine gültige Sitzung, das bisherige Passwort im Feld `password` und das neue in `data.newPassword`. Der Notfallreset ist ausschließlich lokal möglich.
 
 GET /api liefert den Anmeldestatus oder bei aktiver Sitzung die Haushaltsdaten einschließlich Dokumentmetadaten und der letzten 100 Änderungen. Enthält persönliche Daten. Der JSON-Export ist keine Vollsicherung. GET /api?document=ID lädt eine Datei. GET /api?health ist öffentlich. POST /api erwartet JSON, passenden Origin und das Sitzungscookie, außer bei setup und login. Sitzungen laufen nach zwölf Stunden ab. Aktionen save und delete verwenden key (meters, readings, contracts, tariffs, invoices, payments), optionale row-ID und data gemäß lib/db.ts. Beispiel für einen Import über Einstellungen mit der Zähler-ID aus dem Export:
 
