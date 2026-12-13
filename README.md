@@ -33,7 +33,18 @@ cd EnergyInsights
 ./scripts/update.sh
 ```
 
-Der erste Befehl für das Skript prüft nur. Der zweite installiert bei Bedarf das neueste stabile GitHub Release. Ohne ein neueres Release ändert sich nichts. Commits auf main, Entwürfe und Vorabversionen lösen kein Update aus. Frühere Klone ohne Skript bei sauberem Arbeitsverzeichnis einmal mit `git pull --ff-only` ergänzen. Ein ZIP ohne Git-Historie unterstützt keine Updates. Lokale Änderungen vorab sichern. Für einen eigenen Fork REPOSITORY als Umgebungsvariable im Terminal exportieren.
+Der erste Befehl für das Skript prüft nur. Der zweite installiert bei Bedarf das neueste stabile GitHub Release. Ohne ein neueres Release ändert sich nichts. Standardmäßig bleiben Vorabversionen ausgeschlossen. Reine Commits auf main und Entwürfe werden immer ignoriert. Frühere Klone ohne Skript bei sauberem Arbeitsverzeichnis einmal mit `git pull --ff-only` ergänzen. Ein ZIP ohne Git-Historie unterstützt keine Updates. Lokale Änderungen vorab sichern. Für einen eigenen Fork REPOSITORY als Umgebungsvariable im Terminal exportieren.
+
+### Alpha, Beta und Release Candidates
+
+```sh
+./scripts/update.sh --prerelease --check  # nur prüfen
+./scripts/update.sh --prerelease          # bei neuerer Version installieren
+```
+
+`--alpha` ist ein Alias für `--prerelease`. Beide Optionen gelten nur für diesen Aufruf und berücksichtigen auch stabile Releases. Das Skript wählt die höchste passende SemVer-Version, unabhängig vom Veröffentlichungsdatum. Beispielsweise folgt auf `0.5.0-alpha.2` die Version `0.5.0-alpha.10`, danach `0.5.0-beta.1`, `0.5.0-rc.1` und schließlich `0.5.0`. Ohne Option werden wieder nur neuere stabile Releases angeboten. Es erfolgt kein Downgrade.
+
+Vorabversionen können Datenverlust verursachen. Vor dem Test extern sichern. Ein Tag auf einem bereits enthaltenen Commit wird übersprungen. Für neue Releases muss die Version in package.json dem Tag ohne führendes v entsprechen. Das Git-Repository darf keine lokalen Änderungen enthalten.
 
 Das Skript prüft Tag, GitHub-Commit, Abstammung und Paketversion vor dem Wechsel. Es vertraut dem konfigurierten GitHub-Repository. Eine unabhängige Signaturprüfung des Release-Autors erfolgt nicht. Das Image wird lokal gebaut. Danach stoppt das Skript die App kurz, sichert SQLite einschließlich Dokumenten und startet die neue Version mit dem bisherigen Volume. Erst nach erfolgreichem Healthcheck wird der Git-Stand aktualisiert.
 

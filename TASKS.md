@@ -24,3 +24,4 @@ Alpha-Kennzeichnung in README und App ergänzt. Keine Produktionsfreigabe.
 - scripts/install.sh kann ein Git-Projekt klonen, unter Debian oder Ubuntu Systempakete nachinstallieren und Compose starten. Test mit vorhandenem Docker und lokalem Testimage erfolgreich. Eine frische Paketinstallation und ARM64 noch prüfen.
 - scripts/update.sh prüft stabile GitHub Releases. Der Live-Abruf ohne Release funktioniert. Versionsvergleich, Vorabversionen und Fehlerfälle sind durch Python-Tests abgedeckt.
 - In einem separaten Compose-Projekt mit Testimages wurden Sicherung, fehlgeschlagener Healthcheck, Wiederherstellung und erfolgreicher Imagewechsel geprüft. Der SQLite-Test prüft auch Rollback von einem abweichenden Schema. Ein vollständiger Wechsel über ein veröffentlichtes Release steht aus.
+Vorabversionen per CLI optional zugelassen. Kanalwahl, SemVer, Seitennavigation und enthaltene Commits getestet. Installation eines neuen echten Vorab-Releases noch offen.

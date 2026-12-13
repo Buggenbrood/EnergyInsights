@@ -1,4 +1,4 @@
-"""Hostseitige Aktualisierung aus stabilen GitHub Releases."""
+"""Hostseitige Aktualisierung aus GitHub Releases."""
 import argparse
 import fcntl
 import json
@@ -8,7 +8,6 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,23 +33,64 @@ def api(repo, path):
 
 
 def version(value):
-    if not re.fullmatch(r"v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", value):
-        raise ValueError(f"Keine stabile Versionsnummer: {value}")
-    return tuple(map(int, value.lstrip("v").split(".")))
+    """SemVer-Sortierschlüssel ohne Build-Metadaten."""
+    match = re.fullmatch(
+        r"v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+        r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+        r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?", value)
+    if not match:
+        raise ValueError(f"Ungültige Versionsnummer: {value}")
+    major, minor, patch, suffix = match.groups()
+    parts = []
+    if suffix:
+        for part in suffix.split("."):
+            if part.isdigit():
+                if len(part) > 1 and part.startswith("0"):
+                    raise ValueError(f"Führende Null in Vorabversion: {value}")
+                parts.append((0, int(part)))
+            else:
+                parts.append((1, part))
+    return int(major), int(minor), int(patch), suffix is None, tuple(parts)
 
 
-def latest(repo, current):
-    try:
-        release = api(repo, "releases/latest")
-    except HTTPError as error:
-        if error.code != 404:
-            raise
-        api(repo, "")  # Unbekannte Repositories nicht als aktuell melden.
-        return None
-    if release["draft"] or release["prerelease"]:
-        raise ValueError("Kein stabiles Release")
-    tag = release["tag_name"]
-    return tag if version(tag) > version(current) else None
+def latest(repo, current, prerelease=False):
+    best = version(current)
+    selected = None
+    page = 1
+    while True:
+        releases = api(repo, f"releases?per_page=100&page={page}")
+        if not isinstance(releases, list):
+            raise ValueError("Ungültige GitHub-Antwort")
+        for release in releases:
+            if release["draft"] or (release["prerelease"] and not prerelease):
+                continue
+            tag = release["tag_name"]
+            try:
+                candidate = version(tag)
+            except ValueError:
+                continue
+            if not prerelease and not candidate[3]:
+                continue
+            if candidate > best:
+                best, selected = candidate, tag
+        if len(releases) < 100:
+            return selected
+        page += 1
+
+
+def release_commit(repo, tag):
+    target = api(repo, f"commits/{tag}")["sha"]
+    if not re.fullmatch("[a-f0-9]{40}", target):
+        raise ValueError("Commit ungültig")
+    return target
+
+
+def included(target):
+    # Nur lokale Objekte prüfen. --check verändert das Repository nicht.
+    return subprocess.run(
+        ["git", "merge-base", "--is-ancestor", target, "HEAD"],
+        stderr=subprocess.DEVNULL,
+    ).returncode == 0
 
 
 def docker_cmd():
@@ -86,7 +126,8 @@ def deploy(docker, stage, target, number):
                     for v in new["services"]["app"]["volumes"])):
         raise ValueError("Release ändert Datenpfad oder Volume.")
     prior = config["services"]["app"]["image"]
-    build = f"energymonitor-local:{number}-{target[:12]}"
+    image_version = number.replace("+", "_")[:110]
+    build = f"energymonitor-local:{image_version}-{target[:12]}"
     run(*docker, "build", "-t", build, str(stage))
     run(*docker, "tag", old, "energymonitor-local:rollback-" + old.split(":")[-1][:12])
     storage = docker + ["run", "--rm", "-i", "--network=none", "--cap-drop=ALL",
@@ -115,17 +156,25 @@ def deploy(docker, stage, target, number):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog="./scripts/update.sh", description=__doc__, allow_abbrev=False)
     parser.add_argument("--check", action="store_true", help="Nur Version prüfen")
+    parser.add_argument("--prerelease", "--alpha", action="store_true",
+                        help="Auch Vorabversionen wie Alpha, Beta und RC berücksichtigen")
     args = parser.parse_args()
     os.chdir(ROOT)
     current = json.loads(Path("package.json").read_text())["version"]
     repo = os.environ.get("REPOSITORY", DEFAULT)
     if not re.fullmatch(r"[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+", repo):
         raise ValueError("Repository ungültig")
-    tag = latest(repo, current)
+    if args.prerelease:
+        print("Achtung: Vorabversionen sind zugelassen und können instabil sein.")
+    tag = latest(repo, current, args.prerelease)
     if not tag:
-        print(f"Installiert: {current}. Kein neueres stabiles GitHub Release verfügbar.")
+        print(f"Installiert: {current}. Kein neueres passendes GitHub Release verfügbar.")
+        return
+    target = release_commit(repo, tag)
+    if included(target):
+        print(f"Der Git-Stand enthält {tag} bereits. Kein Update erforderlich.")
         return
     print(f"Update verfügbar: {current} → {tag}", flush=True)
     if args.check:
@@ -136,9 +185,6 @@ def main():
         raise ValueError("Sauberer Git-Klon auf einem lokalen Branch erforderlich.")
     with open(read("git", "rev-parse", "--git-path", "energy-update.lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        target = api(repo, f"commits/{tag}")["sha"]
-        if not re.fullmatch("[a-f0-9]{40}", target):
-            raise ValueError("Commit ungültig")
         run("git", "fetch", "--no-tags", f"https://github.com/{repo}.git", "refs/tags/" + tag)
         if read("git", "rev-parse", "FETCH_HEAD^{commit}") != target:
             raise ValueError("Release und Tag stimmen nicht überein")
