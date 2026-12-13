@@ -333,10 +333,36 @@ const line = models.invoices.omit({ number: true }).extend({
   medium: z.enum(["Strom", "Wasser", "Gas"]),
 });
 const planned = z.object({ date, contract, amount: pos });
-export function togglePayment(row: unknown, input: unknown) {
-  const { status } = z
-    .object({ status: z.enum(["Geplant", "Offen", "Bezahlt"]) })
+const paymentStatus = z.enum(["Geplant", "Offen", "Bezahlt"]);
+export function setPaymentDateStatus(input: unknown) {
+  const group = z
+    .object({
+      date,
+      paid: z.boolean(),
+      payments: z.array(z.object({ id, status: paymentStatus })).min(1),
+    })
     .parse(input);
+  const db = open();
+  const expected = new Map(group.payments.map((p) => [p.id, p.status]));
+  const current = db
+    .prepare(
+      "SELECT id,status FROM payments WHERE date=? AND status<>'Erstattung'",
+    )
+    .all(group.date);
+  if (
+    expected.size !== group.payments.length ||
+    current.length !== expected.size ||
+    current.some((p) => expected.get(Number(p.id)) !== p.status)
+  )
+    throw new Invalid(
+      "Die Zahlungen dieses Termins wurden geändert. Bitte neu laden.",
+    );
+  db.prepare(
+    "UPDATE payments SET status=? WHERE date=? AND status<>'Erstattung'",
+  ).run(group.paid ? "Bezahlt" : "Geplant", group.date);
+}
+export function togglePayment(row: unknown, input: unknown) {
+  const { status } = z.object({ status: paymentStatus }).parse(input);
   const updated = open()
     .prepare("UPDATE payments SET status=? WHERE id=? AND status=?")
     .run(status === "Bezahlt" ? "Geplant" : "Bezahlt", id.parse(row), status);

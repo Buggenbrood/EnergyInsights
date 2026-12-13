@@ -12,6 +12,7 @@ import {
   snapshot,
   save,
   saveBatch,
+  setPaymentDateStatus,
   togglePayment,
   Invalid,
   household,
@@ -203,6 +204,7 @@ export async function POST(req: NextRequest) {
           h.budget,
         );
       } else if (action === "paymentStatus") togglePayment(row, data);
+      else if (action === "paymentDateStatus") setPaymentDateStatus(data);
       else if (
         action === "bill" ||
         action === "schedule" ||

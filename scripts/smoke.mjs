@@ -382,6 +382,59 @@ Strom 20,00 0% 0,00 20,00</pre>`);
   expect(
     (await getPayments()).filter((r) => r.status === "Bezahlt"),
   ).toHaveLength(0);
+  expect(
+    (
+      await send("payments", {
+        contract: 3,
+        date: "2025-02-28",
+        amount: "4",
+        note: "",
+        status: "Erstattung",
+      })
+    ).ok(),
+  ).toBeTruthy();
+  await p.reload();
+  await click("Abschlagszahlungen");
+  const group = p.getByRole("checkbox", { name: "Alle bezahlt am 28.02.2025" });
+  await expect(group).not.toBeChecked();
+  await box.click();
+  await expect(group).toBeChecked({ indeterminate: true });
+  const stale = await p.request.post(origin + "/api", {
+    headers: { Origin: origin },
+    data: {
+      action: "paymentDateStatus",
+      data: {
+        date: "2025-02-28",
+        paid: true,
+        payments: after
+          .filter((r) => r.date === "2025-02-28")
+          .map(({ id }) => ({ id, status: "Geplant" })),
+      },
+    },
+  });
+  expect(stale.status()).toBe(400);
+  expect(
+    (await getPayments()).filter((r) => r.status === "Bezahlt"),
+  ).toHaveLength(1);
+  await p.setViewportSize({ width: 375, height: 800 });
+  await group.click();
+  await expect(group).toBeChecked();
+  await expect(group).toBeEnabled();
+  const marked = await getPayments();
+  expect(
+    marked.filter((r) => r.status === "Bezahlt").map((r) => r.date),
+  ).toEqual(Array(3).fill("2025-02-28"));
+  expect(marked.filter((r) => r.status === "Erstattung")).toHaveLength(1);
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.reload();
+  await click("Abschlagszahlungen");
+  await expect(group).toBeChecked();
+  await group.press("Space");
+  await expect(group).not.toBeChecked();
+  await expect(group).toBeEnabled();
+  const cleared = await getPayments();
+  expect(cleared.filter((r) => r.status === "Bezahlt")).toHaveLength(0);
+  expect(cleared.filter((r) => r.status === "Erstattung")).toHaveLength(1);
   console.log("OK", dir);
 } finally {
   await browser?.close();

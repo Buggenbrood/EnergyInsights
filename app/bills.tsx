@@ -719,10 +719,14 @@ export function BillList({
 }
 
 export function Plan({
+  busy,
+  markDate,
   db,
   actions,
 }: {
   db: Data;
+  busy: boolean;
+  markDate: (date: string, payments: Row[], paid: boolean) => void;
   actions: (p: Row) => React.ReactNode;
 }) {
   const dates = new Map<string, Row[]>();
@@ -747,15 +751,35 @@ export function Plan({
       {[...dates.keys()].sort().map((date) => {
         const parts = dates.get(date)!;
         const remaining = parts.filter(open);
+        const payments = parts.filter((p) => p.status !== "Erstattung");
+        const partial =
+          remaining.length > 0 && remaining.length < payments.length;
         return (
           <article key={date}>
-            <h3>
-              {de(date)}{" "}
-              {remaining.length > 0 &&
-                " · " +
-                  money(sum(remaining.map((p) => p.amount))) +
-                  (date < now ? " überfällig" : " ausstehend")}
-            </h3>
+            <div className="row">
+              <h3>
+                {de(date)}{" "}
+                {remaining.length > 0 &&
+                  " · " +
+                    money(sum(remaining.map((p) => p.amount))) +
+                    (date < now ? " überfällig" : " ausstehend")}
+              </h3>
+              {payments.length > 0 && (
+                <label className="payment-check">
+                  <input
+                    type="checkbox"
+                    aria-label={"Alle bezahlt am " + de(date)}
+                    disabled={busy}
+                    checked={remaining.length === 0}
+                    ref={(el) => {
+                      if (el) el.indeterminate = partial;
+                    }}
+                    onChange={(e) => markDate(date, payments, e.target.checked)}
+                  />
+                  Alle bezahlt
+                </label>
+              )}
+            </div>
             {parts.map((p) => {
               const c = db.contracts.find((c) => c.id === p.contract);
               const m = meterFor(db, p.contract);

@@ -775,7 +775,21 @@ export default function App() {
                       Zahlungsplan anlegen
                     </button>
                   </div>
-                  <Plan db={db} actions={(r) => actions("payments", r)} />
+                  <Plan
+                    db={db}
+                    busy={busy}
+                    markDate={(date, payments, paid) =>
+                      post("paymentDateStatus", {
+                        date,
+                        paid,
+                        payments: payments.map(({ id, status }) => ({
+                          id,
+                          status,
+                        })),
+                      })
+                    }
+                    actions={(r) => actions("payments", r)}
+                  />
                 </>
               ) : (
                 <>
