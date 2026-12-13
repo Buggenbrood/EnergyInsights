@@ -1,5 +1,6 @@
 # Entwicklungsstand 0.2.0-alpha
 
+- Tarifversionen können ohne Enddatum angelegt oder korrigiert werden. Sie enden dann mit dem Vertrag. Überschneidungen werden beim Ausfüllen angezeigt.
 - Verträge haben getrennte optionale Felder für Kunden- und Vertragsnummer. Das bisherige Feld „Nummer“ bleibt als Vertragsnummer erhalten (Schema 3).
 - Gemeinsame Rechnung über mehrere Verträge mit eigenen Zeiträumen, Positionsvergleich und Summen.
 - Lokale PDF-Vorschau für unterstützte Textrechnungen. Optionaler Import einzelner Fälligkeiten als Zahlungsplan.

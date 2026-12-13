@@ -27,6 +27,7 @@ const name: Field = ["name", "Bezeichnung"],
   number: Field = ["number", "Nummer"],
   meter: Field = ["meter", "Zähler", "meters"],
   contract: Field = ["contract", "Vertrag", "contracts"],
+  optionalEnd: Field = ["end", "Ende (optional, einschließlich)", "date", ""],
   start: Field = ["start", "Beginn", "date"],
   end: Field = ["end", "Ende (einschließlich)", "date"],
   date: Field = ["date", "Datum", "date"],
@@ -79,12 +80,12 @@ export const fields: Record<string, Field[]> = {
     ["customerNumber", "Kundennummer (optional)"],
     ["number", "Vertragsnummer (optional)"],
     start,
-    ["end", "Ende (optional, einschließlich)", "date", ""],
+    optionalEnd,
   ],
   tariffs: [
     contract,
     start,
-    end,
+    optionalEnd,
     ["price", "Arbeitspreis", "number"],
     ["base", "Grundpreis €", "number", zero],
     ["unit", "Grundpreis je", ["Monat", "Tag", "Jahr"]],
@@ -214,6 +215,7 @@ export function Fields({
               <input
                 required={
                   key !== "note" &&
+                  !(k === "tariffs" && key === "end") &&
                   !(
                     k === "contracts" &&
                     ["end", "number", "customerNumber"].includes(key)

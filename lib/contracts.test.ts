@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { contractWarning, forecastPeriod, overlaps } from "./contracts";
+import {
+  tariffWarning,
+  contractWarning,
+  forecastPeriod,
+  overlaps,
+} from "./contracts";
 
 const current = {
   id: "1",
@@ -46,4 +51,21 @@ test("Prognosegrenzen für unbefristete und befristete Verträge", () => {
     "2025-12-31",
   );
   expect(forecastPeriod(current, "2025-02-01").end).toBe(current.end);
+});
+test("Offene Tarifversionen und inklusive Grenzen", () => {
+  const open = { contract: 1, start: "2025-01-01", end: null };
+  const prior = { contract: 1, start: "2024-01-01", end: "2024-12-31" };
+  expect(tariffWarning([{ ...prior, id: 1 }], open)).toBe("");
+  expect(
+    tariffWarning([{ ...prior, id: 1 }], { ...open, start: prior.end }),
+  ).toContain("Überschneidung");
+  const saved = [{ ...open, id: 2 }];
+  expect(tariffWarning(saved, { ...prior, end: "" })).toContain(
+    "Überschneidung",
+  );
+  expect(tariffWarning(saved, { ...open, start: "2026-01-01" })).toContain(
+    "Überschneidung",
+  );
+  expect(tariffWarning(saved, { ...open, id: "2" })).toBe("");
+  expect(tariffWarning(saved, { ...open, contract: 2 })).toBe("");
 });

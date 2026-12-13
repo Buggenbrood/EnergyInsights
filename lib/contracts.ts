@@ -38,3 +38,19 @@ export function forecastPeriod(c: Period, now: string) {
     end: year + "-12-31",
   };
 }
+
+type Tariff = Period & { id?: string | number; contract: string | number };
+export function tariffWarning(tariffs: Tariff[], candidate: Tariff) {
+  if (!candidate.contract || !candidate.start) return "";
+  if (candidate.end && candidate.end < candidate.start)
+    return "Das Tarifende liegt vor dem Beginn.";
+  const match = tariffs.find(
+    (t) =>
+      String(t.contract) === String(candidate.contract) &&
+      String(t.id) !== String(candidate.id) &&
+      overlaps(t, candidate),
+  );
+  if (!match) return "";
+  const de = (s: string) => s.split("-").reverse().join(".");
+  return `Überschneidung mit dem Tarif ab ${de(match.start)}${match.end ? " bis einschließlich " + de(match.end) : " ohne eigenes Enddatum"}. Bitte die Laufzeiten anpassen. Bei einem Preiswechsel endet der bisherige Tarif am Vortag.`;
+}

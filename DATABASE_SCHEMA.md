@@ -1,4 +1,4 @@
-Ein Haushalt mit Sitzungen. Zähler 1:n Ablesungen. Vertrag je Zähler mit zeitlich begrenzten Tarifversionen, Abschlägen und Rechnungen. Fremdschlüssel verhindern verwaiste Einträge. Keine Speicherung interpolierter Summen.
+Ein Haushalt mit Sitzungen. Zähler 1:n Ablesungen. Vertrag je Zähler mit Tarifversionen, Abschlägen und Rechnungen. Fremdschlüssel verhindern verwaiste Einträge. Keine Speicherung interpolierter Summen.
 
 Schema 1 in migration.sql, Dokumenttabelle beim Öffnen in lib/db.ts. home ist auf ID 1 beschränkt. sessions speichert Token-Hashes und Ablaufzeiten. meters.number und readings(meter,date) sind eindeutig. contracts.meter sowie tariffs, payments und invoices über contract verwenden restriktive Fremdschlüssel. Die Route schreibt innerhalb BEGIN IMMEDIATE und validiert Nachbarn und Überschneidungen vor COMMIT. history protokolliert Änderungen an Ablesungen sowie Tarifkorrekturen mit ursprünglichen und neuen Werten. Korrekturen behalten die Tarif-ID und Vertragszuordnung. documents verweist optional auf Zähler, Vertrag und Rechnung und enthält die Originalbytes. Das vereinfacht konsistente Sicherungen, begrenzt aber derzeit die geeignete Datenmenge. Keine Migration von älteren Fremdschemata.
 
@@ -12,3 +12,5 @@ contracts.end ist bei einer unbefristeten Laufzeit NULL. Ein gesetztes Enddatum 
 ## Schema 3
 
 Die Spalte contracts.number bleibt die Vertragsnummer. contracts.customerNumber speichert die Kundennummer. Beide sind optionale Textfelder mit bis zu 150 Zeichen. Führende Nullen bleiben erhalten. Die internen Zuordnungen verwenden weiterhin die Vertrags-ID.
+
+Das Feld `tariffs.end` erlaubt bereits NULL. Ohne eigenes Enddatum gilt das Vertragsende als letzter gültiger Tag. Sind beide Enddaten NULL, ist die Laufzeit offen. Tarifversionen desselben Vertrags dürfen sich auch an den Grenztagen nicht überschneiden.

@@ -1,4 +1,4 @@
-import { contractWarning } from "./contracts.ts";
+import { contractWarning, tariffWarning } from "./contracts.ts";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, readFileSync } from "node:fs";
 import { z } from "zod";
@@ -54,6 +54,10 @@ const str = z.string().trim().min(1).max(150),
   contract = id,
   start = date,
   end = date,
+  optionalEnd = date
+    .or(z.literal(""))
+    .nullish()
+    .transform((v) => v || null),
   number = str,
   optionalReference = z
     .string()
@@ -103,17 +107,14 @@ const models = {
     name,
     provider: str,
     start,
-    end: date
-      .or(z.literal(""))
-      .nullish()
-      .transform((v) => v || null),
+    end: optionalEnd,
     number: optionalReference,
     customerNumber: optionalReference,
   }),
   tariffs: z.object({
     contract,
     start,
-    end,
+    end: optionalEnd,
     price: num,
     base: num,
     unit: z.enum(["Monat", "Tag", "Jahr"]),
@@ -219,6 +220,23 @@ export function save(
       );
       if (warning) throw new Invalid(warning);
     }
+    if (key === "tariffs" && "price" in data) {
+      const tariffs = db
+        .prepare(
+          "SELECT id, start, end FROM tariffs WHERE contract=? ORDER BY start",
+        )
+        .all(data.contract);
+      const warning = tariffWarning(
+        tariffs.map((t) => ({
+          contract: data.contract,
+          id: String(t.id),
+          start: String(t.start),
+          end: t.end ? String(t.end) : null,
+        })),
+        { ...data, id: pk },
+      );
+      if (warning) throw new Invalid(warning);
+    }
     if ("end" in data && data.end && data.end < data.start)
       throw new Invalid("Ende liegt vor Beginn");
     if (key === "readings" || key === "meters") {
@@ -249,19 +267,10 @@ export function save(
     ).run(...Object.values(data));
   }
   if (
-    key === "tariffs" &&
-    db
-      .prepare(
-        "SELECT 1 FROM tariffs a JOIN tariffs b ON a.id<b.id AND a.contract=b.contract AND a.start<=b.end AND a.end>=b.start",
-      )
-      .get()
-  )
-    throw new Invalid("Tarifzeiträume überschneiden sich");
-  if (
     (key === "contracts" || key === "tariffs") &&
     db
       .prepare(
-        "SELECT 1 FROM tariffs t JOIN contracts c ON c.id=t.contract WHERE t.start<c.start OR (c.end IS NOT NULL AND t.end>c.end)",
+        "SELECT 1 FROM tariffs t JOIN contracts c ON c.id=t.contract WHERE t.start<c.start OR (c.end IS NOT NULL AND (t.start>c.end OR t.end>c.end))",
       )
       .get()
   )

@@ -1,5 +1,10 @@
 "use client";
-import { contractWarning, forecastPeriod, overlaps } from "../lib/contracts";
+import {
+  contractWarning,
+  forecastPeriod,
+  overlaps,
+  tariffWarning,
+} from "../lib/contracts";
 import { BillEditor, BillList, Plan } from "./bills";
 import { Bill, existing, emptyItem } from "../lib/billing";
 import {
@@ -108,9 +113,20 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+  function tariffConflict(row: Row) {
+    return tariffWarning(
+      (state?.db.tariffs ?? []).map((t) => ({
+        id: t.id,
+        contract: t.contract,
+        start: t.start,
+        end: t.end,
+      })),
+      { id: row.id, contract: row.contract, start: row.start, end: row.end },
+    );
+  }
   function edit(k = "", r: Row = {}) {
     init(r);
-    setConflict("");
+    setConflict(k === "tariffs" ? tariffConflict(r) : "");
     select(r.contract || "");
     show(k);
     fail("");
@@ -318,13 +334,15 @@ export default function App() {
     const changes = db.corrections.flatMap((entry) => {
       const { old, new: revised } = JSON.parse(entry.record);
       if (String(old.id) !== id) return [];
-      const display = (key: string, value: string) =>
-        key === "start" || key === "end"
-          ? de(value)
-          : (key === "price" ? displayPrice(value, medium) : value).replace(
-              ".",
-              ",",
-            );
+      const display = (key: string, value: string | null) =>
+        !value
+          ? "ohne eigenes Enddatum"
+          : key === "start" || key === "end"
+            ? de(value)
+            : (key === "price" ? displayPrice(value, medium) : value).replace(
+                ".",
+                ",",
+              );
       return (
         <section key={entry.id}>
           <small>
@@ -358,18 +376,22 @@ export default function App() {
     return db[k].map((r) => {
       const c = db.contracts.find((c) => c.id === r.contract),
         m = db.meters.find((m) => m.id === (c?.meter || r.meter));
+      const effectiveEnd = r.end || (k === "tariffs" ? c?.end : "");
       return (
         <article key={r.id}>
           <h3>
             {r.name || c?.name} ·{" "}
             {r.date
               ? de(r.date)
-              : r.end
-                ? de(r.start) + " – " + de(r.end)
+              : effectiveEnd
+                ? de(r.start) +
+                  " – " +
+                  de(effectiveEnd) +
+                  (!r.end ? " (Vertragsende)" : "")
                 : "ab " + de(r.start) + " · unbefristet"}
           </h3>
-          {r.start && r.end && (
-            <small>{duration(periodDays(r.start, r.end))}</small>
+          {r.start && effectiveEnd && (
+            <small>{duration(periodDays(r.start, effectiveEnd))}</small>
           )}
           {k === "contracts" ? (
             <>
@@ -385,7 +407,7 @@ export default function App() {
             </p>
           )}
           {k === "contracts" &&
-            add("tariffs", { contract: r.id, start: r.start, end: r.end })}
+            add("tariffs", { contract: r.id, start: r.start })}
           {k === "tariffs" && (
             <p>
               {displayPrice(r.price, m!.medium).replace(".", ",")}{" "}
@@ -1083,8 +1105,20 @@ export default function App() {
             <form
               onSubmit={submit}
               onChange={(e) => {
-                if (form !== "contracts") return;
+                if (form !== "contracts" && form !== "tariffs") return;
                 const values = new FormData(e.currentTarget);
+                if (form === "tariffs") {
+                  setConflict(
+                    tariffConflict({
+                      id: initial.id,
+                      contract: String(values.get("contract") || ""),
+                      start: String(values.get("start") || ""),
+                      end: String(values.get("end") || ""),
+                    }),
+                  );
+                  fail("");
+                  return;
+                }
                 setConflict(
                   contractWarning(
                     db.contracts.map((c) => ({
@@ -1118,6 +1152,12 @@ export default function App() {
                   Faktor 1 übernimmt die Zählerdifferenz unverändert. Änderungen
                   gelten rückwirkend. Für Heizgas verteilt „Saisonal“ die
                   Differenz nach Monatsgewichten mit höherem Winteranteil.
+                </p>
+              )}
+              {form === "tariffs" && (
+                <p>
+                  Ohne eigenes Enddatum gilt der Tarif bis zum Vertragsende. Bei
+                  einem unbefristeten Vertrag bleibt er offen.
                 </p>
               )}
               {form === "tariffs" && initial.id && (

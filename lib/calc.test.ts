@@ -50,3 +50,16 @@ test("Abschläge und Erstattung", () => {
   const v = calculate({ ...db, payments }, m, t.start, t.end);
   expect(v.paid.add(v.planned).minus(v.cost).toFixed(2)).toBe("7.30");
 });
+test("Offener Tarif gilt höchstens bis zum Vertragsende", () => {
+  const tariffs = [{ ...t, end: "" }];
+  expect(run("Strom", tariffs).cost.toFixed(2)).toBe("37.70");
+  const result = calculate(
+    { ...db, tariffs, contracts: [{ ...db.contracts[0], end: "2024-02-10" }] },
+    m,
+    m.start,
+    t.end,
+  );
+  expect(result.priced).toBe(10);
+  expect(result.cost.toFixed(2)).toBe("13.00");
+  expect(result.missing).toBe(true);
+});

@@ -52,11 +52,13 @@ export function positionCheck(db: Data, m: Row, contract: string, p: Row) {
   const net = new D(p.work).plus(p.base);
   const gross = net.mul(new D(p.tax).div(100).add(1));
   const ownNet = v.netWork.add(v.netBase).add(v.netOther);
+  const contractEnd = db.contracts.find((c) => c.id === contract)?.end;
   const comparableNet = !db.tariffs.some(
     (t) =>
       t.contract === contract &&
       t.start <= p.end &&
-      t.end >= p.start &&
+      (!t.end || t.end >= p.start) &&
+      (!contractEnd || contractEnd >= p.start) &&
       +t.tax === 0 &&
       +p.tax > 0,
   );

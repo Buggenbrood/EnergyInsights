@@ -65,7 +65,11 @@ export function calculate(
   )) {
     for (const t of db.tariffs.filter((t) => t.contract == c.id)) {
       const lo = Math.max(start, day(t.start)),
-        hi = Math.min(end, day(t.end) + 1);
+        hi = Math.min(
+          end,
+          t.end ? day(t.end) + 1 : end,
+          c.end ? day(c.end) + 1 : end,
+        );
       if (hi <= lo) continue;
       let amount = new D(0),
         known = 0;

@@ -262,7 +262,7 @@ Strom 20,00 0% 0,00 20,00</pre>`);
         ...tariff,
         contract: contracts[0].id,
         start: "2024-02-01",
-        end: "2024-03-31",
+        end: "",
       })
     ).ok(),
   ).toBeTruthy();
@@ -281,6 +281,36 @@ Strom 20,00 0% 0,00 20,00</pre>`);
   );
   await expect(p.locator("main")).toContainText("Kundennummer · 00123-A");
   await expect(p.locator("main")).toContainText("Vertragsnummer · 0007-B");
+  await expect(p.locator("main")).toContainText("31.03.2024 (Vertragsende)");
+  await click("Tarifversion");
+  await expect(p.locator("[name=end]")).toHaveValue("");
+  await fill("priceCents", "30");
+  await click("Speichern");
+  await expect(p.locator("dialog")).toHaveCount(0);
+  const openTariffs = (await (await p.request.get(origin + "/api")).json())
+    .tariffs;
+  expect(openTariffs[0].end).toBeNull();
+  const duplicate = await send("tariffs", {
+    ...tariff,
+    contract: openTariffs[0].contract,
+    start: "2025-01-01",
+    end: "",
+  });
+  expect(duplicate.status()).toBe(400);
+  expect((await duplicate.json()).error).toContain("Überschneidung");
+  await click("Tarifversion");
+  await expect(p.locator("dialog [role=alert]")).toContainText(
+    "Überschneidung",
+  );
+  await expect(p.getByRole("button", { name: "Speichern" })).toBeDisabled();
+  await click("Schließen");
+  for (const end of ["2024-06-30", ""]) {
+    await click("Tarif korrigieren");
+    await fill("end", end);
+    await click("Speichern");
+    await expect(p.locator("dialog")).toHaveCount(0);
+  }
+  await expect(p.locator("main")).toContainText("ohne eigenes Enddatum");
   console.log("OK", dir);
 } finally {
   await browser?.close();

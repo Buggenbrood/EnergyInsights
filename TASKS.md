@@ -36,7 +36,10 @@ Produktionsbuild und Browserprüfung mit bestehendem Tarif, Preisänderung, Neus
 
 Sammelabrechnung implementiert. Schema 2 ergänzt Zählwerksfaktor, Gasverteilung und Rechnungspositionen. Bestehende Zähler erhalten Faktor 1 und lineare Verteilung.
 Geprüft mit 19 Vitest-Fällen, 7 Update-Tests, Sicherungs- und Migrationstest, TypeScript und Produktionsbuild. Im Browser wurden synthetische PDF, Korrektur, Monatsplan und die lokale Vorschau einer mehrseitigen Textrechnung mit manueller Freigabe und persistierten Positionen geprüft. Keine Echtdaten als Testdateien versioniert. Die PDF-Erkennung bleibt layoutabhängig. Keine OCR. Container-Neubau für diesen Stand noch offen.
-Optionales Vertragsende, Überschneidungswarnung mit Vertragsdetails und Jahresprognose für offene Verträge ergänzt. Tarife bleiben zeitlich begrenzt.
+Optionales Vertragsende, Überschneidungswarnung mit Vertragsdetails und Jahresprognose für offene Verträge ergänzt.
 23 Tests, Migrationsprüfung, Produktionsbuild und Browserablauf mit Vertragswechsel, Konflikt und erneutem Laden bestanden.
 Schema 3 ergänzt die optionale Kundennummer. Vertragsnummer ebenfalls optional. Datenübernahme bestehender Vertragsnummern, Sicherung und Wiederherstellung geprüft.
 Produktionsbuild und Browserprüfung mit leeren Feldern und späterem Ergänzen beider Nummern bestanden.
+
+Optionales Tarifende beim Anlegen und Korrigieren ergänzt. Berechnung und Anzeige berücksichtigen das Vertragsende. Formular und API prüfen Überschneidungen.
+25 Unit-Tests, Typprüfung, Migration, Produktionsbuild und Browserablauf mit offenem Tarif, Vertragsende, Konflikt und nachträglicher Änderung bestanden.
