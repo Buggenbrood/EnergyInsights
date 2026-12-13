@@ -1,3 +1,4 @@
+import { overlaps } from "./contracts";
 import { Bill, emptyItem, emptyPart, Item } from "./billing";
 import type { Data } from "./calc";
 
@@ -31,8 +32,7 @@ export function parseBill(text: string, db: Data): Bill {
         end = isoDate(b);
       const candidates = db.contracts.filter(
         (c) =>
-          c.start <= end &&
-          c.end >= start &&
+          overlaps({ start: c.start, end: c.end }, { start, end }) &&
           db.meters.some((m) => m.id === c.meter && m.medium === medium(label)),
       );
       bill.items.push({

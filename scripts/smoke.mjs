@@ -225,6 +225,57 @@ Strom 20,00 0% 0,00 20,00</pre>`);
     "2024-03-20",
   ]);
   expect(data.positions).toHaveLength(1);
+  await click("Verträge und Tarife");
+  await click("Vertrag");
+  await expect(p.locator("[name=end]")).toHaveValue("");
+  await p.locator("[name=meter]").selectOption("1");
+  await fill("name", "Flex");
+  await fill("provider", "Test");
+  await fill("number", "Zwei");
+  await fill("start", dates.end);
+  await expect(p.locator("dialog [role=alert]")).toContainText("Basis");
+  await expect(p.getByRole("button", { name: "Speichern" })).toBeDisabled();
+  await fill("start", "2024-02-01");
+  await click("Speichern");
+  await expect(p.locator("dialog")).toHaveCount(0);
+  await expect(p.locator("main")).toContainText(
+    "Flex · ab 01.02.2024 · unbefristet",
+  );
+  const openContract = {
+    meter: 1,
+    name: "Doppelt",
+    number: "Drei",
+    provider: "Andere",
+    start: "2024-04-01",
+  };
+  const conflict = await send("contracts", openContract);
+  expect(conflict.status()).toBe(400);
+  expect((await conflict.json()).error).toContain("Flex");
+  const contracts = (await (await p.request.get(origin + "/api")).json())
+    .contracts;
+  expect(contracts).toHaveLength(2);
+  expect(contracts[0].end).toBeNull();
+  expect(
+    (
+      await send("tariffs", {
+        ...tariff,
+        contract: contracts[0].id,
+        start: "2024-02-01",
+        end: "2024-03-31",
+      })
+    ).ok(),
+  ).toBeTruthy();
+  await click("Bearbeiten");
+  await expect(p.locator("[name=end]")).toHaveValue("");
+  await fill("end", "2024-03-31");
+  await click("Speichern");
+  await expect(p.locator("dialog")).toHaveCount(0);
+  expect((await send("contracts", openContract)).ok()).toBeTruthy();
+  await p.reload();
+  await click("Verträge und Tarife");
+  await expect(p.locator("main")).toContainText(
+    "Doppelt · ab 01.04.2024 · unbefristet",
+  );
   console.log("OK", dir);
 } finally {
   await browser?.close();

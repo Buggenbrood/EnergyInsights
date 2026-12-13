@@ -1,4 +1,5 @@
 "use client";
+import { contractWarning, forecastPeriod, overlaps } from "../lib/contracts";
 import { BillEditor, BillList, Plan } from "./bills";
 import { Bill, existing, emptyItem } from "../lib/billing";
 import {
@@ -87,6 +88,7 @@ export default function App() {
     [theme, mode] = useState("System");
   const [release, report] = useState("");
   const [query, search] = useState("");
+  const [conflict, setConflict] = useState("");
   const [draft, setDraft] = useState<Bill>({ number: "", items: [], plan: [] });
   const now = today(),
     year = now.slice(0, 4);
@@ -96,7 +98,7 @@ export default function App() {
     const res = await fetch("/api", { cache: "no-store" });
     const { home, setup, login, ...db } = await res.json();
     for (const rows of Object.values(db as Data))
-      for (const r of rows) for (const k in r) r[k] = String(r[k]);
+      for (const r of rows) for (const k in r) r[k] = String(r[k] ?? "");
     set({ home, setup, login, db });
   }
   useEffect(() => {
@@ -108,6 +110,7 @@ export default function App() {
   }, [theme]);
   function edit(k = "", r: Row = {}) {
     init(r);
+    setConflict("");
     select(r.contract || "");
     show(k);
     fail("");
@@ -146,6 +149,7 @@ export default function App() {
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (conflict) return;
     const data = Object.fromEntries(new FormData(e.currentTarget));
     if (form === "tariffs" && typeof data.priceCents === "string") {
       data.price = centsToEuro(data.priceCents);
@@ -279,7 +283,7 @@ export default function App() {
     .filter((m) => m.status === "Aktiv" && due(m) <= now)
     .map((m) => m.name + " · Ablesung fällig seit " + de(due(m)));
   for (const c of db.contracts)
-    if (c.end >= now && day(c.end) - day(now) <= 30)
+    if (c.end && c.end >= now && day(c.end) - day(now) <= 30)
       alerts.push(c.name + " endet am " + de(c.end));
   if (+home.budget && annual.gt(home.budget) && !mid && !medium)
     alerts.push("Jahresbudget überschritten");
@@ -358,7 +362,11 @@ export default function App() {
         <article key={r.id}>
           <h3>
             {r.name || c?.name} ·{" "}
-            {r.date ? de(r.date) : de(r.start) + " – " + de(r.end)}
+            {r.date
+              ? de(r.date)
+              : r.end
+                ? de(r.start) + " – " + de(r.end)
+                : "ab " + de(r.start) + " · unbefristet"}
           </h3>
           {r.start && r.end && (
             <small>{duration(periodDays(r.start, r.end))}</small>
@@ -757,25 +765,36 @@ export default function App() {
         {page === 9 && (
           <>
             <p>
-              Lineare Hochrechnung pro laufendem Vertrag bis Vertragsende. Nur
-              vollständig tarifierte Messintervalle ab Vertragsbeginn. Kosten je
-              erfasstem Tag bleiben konstant, inklusive einmaliger Posten.
-              Preiswechsel und Saisonalität können das Ergebnis stark verändern.
+              Lineare Hochrechnung bis Vertragsende. Bei unbefristeten Verträgen
+              gilt das laufende Kalenderjahr ab Jahresbeginn oder späterem
+              Vertragsbeginn. Nur vollständig tarifierte Messintervalle im
+              betrachteten Zeitraum. Kosten je erfasstem Tag bleiben konstant,
+              inklusive einmaliger Posten. Preiswechsel und Saisonalität können
+              das Ergebnis stark verändern.
             </p>
             {!db.contracts.length && (
               <article>Für eine Prognose wird ein Vertrag benötigt.</article>
             )}
             {db.contracts
-              .filter((c) => c.start <= now && c.end >= now)
+              .filter((c) =>
+                overlaps(
+                  { start: c.start, end: c.end },
+                  { start: now, end: now },
+                ),
+              )
               .map((c) => {
                 const m = db.meters.find((m) => m.id === c.meter)!;
-                const v = calculate(db, m, c.start, c.end, c.id),
-                  days = periodDays(c.start, c.end);
-                const n = day(latest(m).date) - day(c.start);
+                const { start, end } = forecastPeriod(
+                  { start: c.start, end: c.end },
+                  now,
+                );
+                const v = calculate(db, m, start, end, c.id),
+                  days = periodDays(start, end);
+                const n = day(latest(m).date) - day(start);
                 return (
                   <article key={c.id}>
                     <h3>
-                      {c.name} · bis {de(c.end)} · {duration(days)}
+                      {c.name} · {de(start)} – {de(end)} · {duration(days)}
                     </h3>
                     {n <= 0 || v.priced !== n ? (
                       <p>Keine vollständige Datenbasis</p>
@@ -784,8 +803,8 @@ export default function App() {
                         const elapsed = calculate(
                           db,
                           m,
-                          c.start,
-                          iso(day(c.start) + n - 1),
+                          start,
+                          iso(day(start) + n - 1),
                           c.id,
                         );
                         const cost = elapsed.cost.add(
@@ -1046,7 +1065,39 @@ export default function App() {
               save={(data) => post(form, data)}
             />
           ) : (
-            <form onSubmit={submit}>
+            <form
+              onSubmit={submit}
+              onChange={(e) => {
+                if (form !== "contracts") return;
+                const values = new FormData(e.currentTarget);
+                setConflict(
+                  contractWarning(
+                    db.contracts.map((c) => ({
+                      id: c.id,
+                      meter: c.meter,
+                      start: c.start,
+                      end: c.end,
+                      name: c.name,
+                      provider: c.provider,
+                    })),
+                    {
+                      id: initial.id,
+                      meter: String(values.get("meter") || ""),
+                      start: String(values.get("start") || ""),
+                      end: String(values.get("end") || ""),
+                    },
+                  ),
+                );
+                fail("");
+              }}
+            >
+              {form === "contracts" && (
+                <p>
+                  Ohne Enddatum läuft der Vertrag unbefristet. Bei einem
+                  Tarifwechsel kannst du im selben Vertrag eine neue
+                  Tarifversion anlegen.
+                </p>
+              )}
               {form === "meters" && (
                 <p>
                   Faktor 1 übernimmt die Zählerdifferenz unverändert. Änderungen
@@ -1068,8 +1119,8 @@ export default function App() {
                 selected={selected}
                 select={select}
               />
-              <strong role="alert">{error}</strong>
-              <button disabled={busy}>Speichern</button>
+              <strong role="alert">{conflict || error}</strong>
+              <button disabled={busy || !!conflict}>Speichern</button>
             </form>
           )}
         </dialog>

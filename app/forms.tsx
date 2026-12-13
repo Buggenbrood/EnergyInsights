@@ -62,7 +62,14 @@ export const fields: Record<string, Field[]> = {
     ],
     note,
   ],
-  contracts: [meter, name, ["provider", "Versorger"], number, start, end],
+  contracts: [
+    meter,
+    name,
+    ["provider", "Versorger"],
+    number,
+    start,
+    ["end", "Ende (optional, einschließlich)", "date", ""],
+  ],
   tariffs: [
     contract,
     start,
@@ -194,7 +201,9 @@ export function Fields({
               </select>
             ) : (
               <input
-                required={key !== "note"}
+                required={
+                  key !== "note" && !(k === "contracts" && key === "end")
+                }
                 type={type}
                 name={key}
                 defaultValue={value}

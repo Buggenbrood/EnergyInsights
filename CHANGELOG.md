@@ -13,3 +13,4 @@ Automatisches Installationsskript für Debian und Ubuntu sowie hostseitiges Upda
 Update-Skript um --prerelease und --alpha erweitert. Stabile Releases bleiben Standard. Vorhandene Commits werden übersprungen.
 Tarifversionen lassen sich bei Eingabefehlern rückwirkend korrigieren. Die Tarifhistorie zeigt die geänderten Werte und den Zeitpunkt an.
 Strom und Gas in ct/kWh erfassen und anzeigen. Wasser bleibt in €/m³. Die Übersichten zeigen die Anzahl der Kalendertage einschließlich beider Datumsgrenzen.
+Verträge können unbefristet laufen. Warnungen bei überschneidenden Laufzeiten nennen den betroffenen Vertrag. Prognosen für offene Verträge beziehen sich auf das laufende Kalenderjahr.

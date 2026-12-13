@@ -1,3 +1,4 @@
+import { contractWarning } from "./contracts.ts";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, readFileSync } from "node:fs";
 import { z } from "zod";
@@ -86,7 +87,17 @@ const models = {
     ]),
     note,
   }),
-  contracts: z.object({ meter, name, provider: str, start, end, number }),
+  contracts: z.object({
+    meter,
+    name,
+    provider: str,
+    start,
+    end: date
+      .or(z.literal(""))
+      .nullish()
+      .transform((v) => v || null),
+    number,
+  }),
   tariffs: z.object({
     contract,
     start,
@@ -177,7 +188,26 @@ export function save(
       throw new Invalid(
         "Bitte die vollständige Rechnung mit Positionen bearbeiten.",
       );
-    if ("end" in data && data.end < data.start)
+    if (key === "contracts" && "provider" in data) {
+      const contracts = db
+        .prepare(
+          "SELECT id,meter,start,end,name,provider FROM contracts WHERE meter=?",
+        )
+        .all(data.meter);
+      const warning = contractWarning(
+        contracts.map((c) => ({
+          id: String(c.id),
+          meter: String(c.meter),
+          start: String(c.start),
+          end: c.end ? String(c.end) : null,
+          name: String(c.name),
+          provider: String(c.provider),
+        })),
+        { ...data, id: pk },
+      );
+      if (warning) throw new Invalid(warning);
+    }
+    if ("end" in data && data.end && data.end < data.start)
       throw new Invalid("Ende liegt vor Beginn");
     if (key === "readings" || key === "meters") {
       const today = new Date().toLocaleDateString("sv-SE", {
@@ -206,35 +236,26 @@ export function save(
             ")",
     ).run(...Object.values(data));
   }
-  for (const [table, parent] of [
-    ["contracts", "meter"],
-    ["tariffs", "contract"],
-  ]) {
-    if (
-      db
-        .prepare(
-          "SELECT 1 FROM " +
-            table +
-            " a JOIN " +
-            table +
-            " b ON a.id<b.id AND a." +
-            parent +
-            "=b." +
-            parent +
-            " AND a.start<=b.end AND a.end>=b.start",
-        )
-        .get()
-    )
-      throw new Invalid("Zeiträume überschneiden sich");
-  }
   if (
+    key === "tariffs" &&
     db
       .prepare(
-        "SELECT 1 FROM tariffs t JOIN contracts c ON c.id=t.contract WHERE t.start<c.start OR t.end>c.end",
+        "SELECT 1 FROM tariffs a JOIN tariffs b ON a.id<b.id AND a.contract=b.contract AND a.start<=b.end AND a.end>=b.start",
       )
       .get()
   )
-    throw new Invalid("Tarif außerhalb der Vertragslaufzeit");
+    throw new Invalid("Tarifzeiträume überschneiden sich");
+  if (
+    (key === "contracts" || key === "tariffs") &&
+    db
+      .prepare(
+        "SELECT 1 FROM tariffs t JOIN contracts c ON c.id=t.contract WHERE t.start<c.start OR (c.end IS NOT NULL AND t.end>c.end)",
+      )
+      .get()
+  )
+    throw new Invalid(
+      "Tarif außerhalb der Vertragslaufzeit. Bitte zuerst die betroffene Tarifversion prüfen.",
+    );
   for (const m of db.prepare("SELECT * FROM meters").all()) {
     let prev = String(m.initial);
     const limit = +String(m.limitValue);
@@ -285,13 +306,11 @@ const position = z.object({
     "Unbekannt",
   ]),
 });
-const line = models.invoices
-  .omit({ number: true })
-  .extend({
-    id: id.optional(),
-    positions: z.array(position).max(120),
-    medium: z.enum(["Strom", "Wasser", "Gas"]),
-  });
+const line = models.invoices.omit({ number: true }).extend({
+  id: id.optional(),
+  positions: z.array(position).max(120),
+  medium: z.enum(["Strom", "Wasser", "Gas"]),
+});
 const planned = z.object({ date, contract, amount: pos });
 export function saveBatch(input: unknown, planOnly: boolean) {
   const db = open();
