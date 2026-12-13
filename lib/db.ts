@@ -106,21 +106,29 @@ const models = {
 };
 export function snapshot() {
   const db = open();
-  return Object.fromEntries(
-    [...Object.keys(models), "history"].map((k) => [
-      k,
+  const rows = Object.fromEntries(
+    Object.keys(models).map((key) => [
+      key,
       db
         .prepare(
-          "SELECT * FROM " +
-            k +
-            " ORDER BY " +
-            (k === "readings" ? "date" : "id") +
-            " DESC" +
-            (k === "history" ? " LIMIT 100" : ""),
+          `SELECT * FROM ${key} ORDER BY ${key === "readings" ? "date" : "id"} DESC`,
         )
         .all(),
     ]),
   );
+  return {
+    ...rows,
+    history: db
+      .prepare(
+        "SELECT * FROM history WHERE action <> 'Tarifkorrektur' ORDER BY id DESC LIMIT 100",
+      )
+      .all(),
+    corrections: db
+      .prepare(
+        "SELECT * FROM history WHERE action = 'Tarifkorrektur' ORDER BY id DESC",
+      )
+      .all(),
+  };
 }
 export class Invalid extends Error {}
 export function save(
@@ -136,9 +144,16 @@ export function save(
   if (pk && !old) throw new Invalid("Eintrag fehlt");
   if (remove) db.prepare("DELETE FROM " + key + " WHERE id=?").run(pk);
   else {
-    if (pk && key === "tariffs")
-      throw new Invalid("Bitte neue Tarifversion anlegen");
     const data = models[key as keyof typeof models].parse(input);
+    if (
+      old &&
+      key === "tariffs" &&
+      "contract" in data &&
+      data.contract !== old.contract
+    )
+      throw new Invalid(
+        "Der Vertrag einer Tarifversion kann nicht gewechselt werden.",
+      );
     if ("end" in data && data.end < data.start)
       throw new Invalid("Ende liegt vor Beginn");
     if (key === "readings" || key === "meters") {
@@ -211,6 +226,16 @@ export function save(
           "Rückläufiger Stand oder Überlaufgrenze überschritten",
         );
       prev = String(r.value);
+    }
+  }
+  if (key === "tariffs" && old && !remove) {
+    const current = models.tariffs.parse(input);
+    if (
+      Object.entries(current).some(([field, value]) => old[field] !== value)
+    ) {
+      db.prepare(
+        "INSERT INTO history(action,record) VALUES ('Tarifkorrektur',?)",
+      ).run(JSON.stringify({ old, new: current }));
     }
   }
   if (key === "readings")

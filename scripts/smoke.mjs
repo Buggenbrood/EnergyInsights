@@ -101,6 +101,22 @@ try {
   };
   expect((await send("tariffs", tariff)).ok()).toBeTruthy();
   expect((await send("tariffs", tariff)).status()).toBe(400);
+  await p.reload();
+  await click("Verträge und Tarife");
+  await click("Tarif korrigieren");
+  await expect(p.locator("[name=base]")).toHaveValue("10");
+  await fill("base", "15.50");
+  await fill("end", "2024-02-01");
+  await click("Speichern");
+  await expect(p.locator("dialog [role=alert]")).toContainText("außerhalb");
+  await fill("end", dates.end);
+  await click("Speichern");
+  await p.locator("dialog").waitFor({ state: "hidden" });
+  await p.getByText("Korrekturen (1)").click();
+  await expect(p.locator("details")).toContainText("10 → 15,50");
+  const saved = await (await p.request.get(origin + "/api")).json();
+  expect(saved.tariffs).toEqual([{ id: 1, ...tariff, base: "15.50" }]);
+  expect(saved.corrections).toHaveLength(1);
   const body = Buffer.from("%PDF-1.4 test").toString("base64");
   const upload = await p.request.post(origin + "/api", {
     headers: { Origin: origin },
@@ -132,7 +148,7 @@ try {
   ).toBe(body);
   await p.getByLabel("Von").fill(dates.start);
   await p.getByLabel("Bis").fill(dates.end);
-  await expect(p.locator("main")).toContainText("19,30");
+  await expect(p.locator("main")).toContainText("24,80");
   for (const width of [1280, 375]) {
     await p.setViewportSize({ width, height: 900 });
     expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(

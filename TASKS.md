@@ -29,3 +29,5 @@ Vorabversionen per CLI optional zugelassen. Kanalwahl, SemVer, Seitennavigation 
 Paketversion vereinheitlicht. Anzeige, Updatevergleich und Backup-Metadaten beziehen die Version aus package.json. Automatisierte Tests prüfen Versionsschema und Compose-Tag.
 
 LAN-Zugriff über --bind für Neuinstallationen ergänzt. Private IPv4-Adresse, Compose-Konfiguration und Schutz vorhandener .env mit simuliertem Containerstart geprüft. Erreichbarkeit auf dem Zielserver ungeprüft.
+Tarifkorrekturen im bestehenden Zeitraum mit Änderungsprotokoll umgesetzt. Preiswechsel mit automatischem Abschluss des Vorgängers weiterhin offen.
+Browserprüfung bestanden. Korrektur des Grundpreises, ungültiges Enddatum, Änderungshistorie und Kosten nach Neustart geprüft.

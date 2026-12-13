@@ -111,6 +111,18 @@ export function Fields({
       {fields[k].map(([key, title, type = "text", fallback]) => {
         const value =
           initial[key] ?? fallback ?? (type === "date" ? today() : "");
+        if (k === "tariffs" && initial.id && key === "contract") {
+          const linked = db.contracts.find((c) => c.id === initial.contract);
+          return (
+            <div key={key}>
+              <input type="hidden" name={key} value={initial.contract} />
+              <small>Vertrag</small>
+              <div>
+                {linked?.name} · {linked?.number}
+              </div>
+            </div>
+          );
+        }
         if (
           (["heat", "factor"].includes(key) && medium !== "Gas") ||
           (key === "sewer" && medium !== "Wasser")

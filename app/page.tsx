@@ -22,7 +22,7 @@ import {
   House,
 } from "lucide-react";
 import { calculate, day, iso, series, Data, Row } from "../lib/calc";
-import { media, labels, Fields, today } from "./forms";
+import { media, labels, Fields, fields, today } from "./forms";
 import D from "decimal.js";
 const pages = [
   "Dashboard",
@@ -53,12 +53,10 @@ const icons = [
   FileText,
 ];
 const fmt = (n: D.Value, d = 2) =>
-  new D(n)
-    .toNumber()
-    .toLocaleString("de-DE", {
-      maximumFractionDigits: d,
-      minimumFractionDigits: d === 2 ? 2 : 0,
-    });
+  new D(n).toNumber().toLocaleString("de-DE", {
+    maximumFractionDigits: d,
+    minimumFractionDigits: d === 2 ? 2 : 0,
+  });
 const eur = (n: D.Value) => fmt(n) + " €",
   de = (s: string) => s.split("-").reverse().join(".");
 const unit = (m: Row) => (m.medium === "Strom" ? "kWh" : "m³");
@@ -281,11 +279,9 @@ export default function App() {
   function actions(k: string, r: Row) {
     return (
       <div className="row">
-        {k !== "tariffs" && (
-          <button className="soft" onClick={() => edit(k, r)}>
-            Bearbeiten
-          </button>
-        )}
+        <button className="soft" onClick={() => edit(k, r)}>
+          {k === "tariffs" ? "Tarif korrigieren" : "Bearbeiten"}
+        </button>
         <button
           className="warn"
           disabled={busy}
@@ -297,6 +293,40 @@ export default function App() {
           Löschen
         </button>
       </div>
+    );
+  }
+  function corrections(id: string) {
+    const changes = db.corrections.flatMap((entry) => {
+      const { old, new: revised } = JSON.parse(entry.record);
+      if (String(old.id) !== id) return [];
+      const display = (key: string, value: string) =>
+        key === "start" || key === "end" ? de(value) : value.replace(".", ",");
+      return (
+        <section key={entry.id}>
+          <small>
+            {new Date(entry.stamp.replace(" ", "T") + "Z").toLocaleString(
+              "de-DE",
+              { timeZone: "Europe/Berlin" },
+            )}
+          </small>
+          {fields.tariffs.map(([key, title]) =>
+            old[key] !== revised[key] && key !== "contract" ? (
+              <p key={key}>
+                {title} · {display(key, old[key])} →{" "}
+                {display(key, revised[key])}
+              </p>
+            ) : null,
+          )}
+        </section>
+      );
+    });
+    return (
+      changes.length > 0 && (
+        <details>
+          <summary>Korrekturen ({changes.length})</summary>
+          {changes}
+        </details>
+      )
     );
   }
   function list(k: string) {
@@ -345,6 +375,7 @@ export default function App() {
             </>
           )}
           {actions(k, r)}
+          {k === "tariffs" && corrections(r.id)}
         </article>
       );
     });
@@ -918,7 +949,9 @@ export default function App() {
         >
           <div className="title">
             <h2>
-              {labels[form]} {initial.id ? "bearbeiten" : "erfassen"}
+              {form === "tariffs" && initial.id
+                ? "Tarif korrigieren"
+                : labels[form] + (initial.id ? " bearbeiten" : " erfassen")}
             </h2>
             <button
               className="soft"
@@ -929,6 +962,13 @@ export default function App() {
             </button>
           </div>
           <form onSubmit={submit}>
+            {form === "tariffs" && initial.id && (
+              <p>
+                Die Korrektur gilt rückwirkend für den gesamten Tarifzeitraum.
+                Bei einer Preisänderung ab einem Stichtag den bisherigen
+                Zeitraum beenden und eine neue Tarifversion anlegen.
+              </p>
+            )}
             <Fields
               db={db}
               initial={initial}
