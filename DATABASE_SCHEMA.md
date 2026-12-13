@@ -8,3 +8,7 @@ Beim Öffnen führt lib/db.ts die Änderungen an Schema 1 in einer Transaktion a
 
 Versorger aus dem Vertrag und Rechnungsnummer bilden den Gruppierungsschlüssel für die Ansicht. Eine Änderung des Versorgernamens ändert auch die Gruppierung. Der Zahlungsplan besteht aus einzelnen geplanten payments, die unabhängig von der Rechnung erhalten bleiben. Beim kombinierten Import gilt eine Transaktion für Rechnungen, Positionen und Zahlungen. Das Sicherungswerkzeug kann Schema 1 und 2 prüfen und wiederherstellen.
 contracts.end ist bei einer unbefristeten Laufzeit NULL. Ein gesetztes Enddatum zählt zum Vertrag. Für denselben Zähler werden Überschneidungen innerhalb der Schreibtransaktion abgewiesen. Das bestehende Schema erlaubt NULL bereits.
+
+## Schema 3
+
+Die Spalte contracts.number bleibt die Vertragsnummer. contracts.customerNumber speichert die Kundennummer. Beide sind optionale Textfelder mit bis zu 150 Zeichen. Führende Nullen bleiben erhalten. Die internen Zuordnungen verwenden weiterhin die Vertrags-ID.

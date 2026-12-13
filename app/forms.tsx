@@ -1,5 +1,15 @@
 import { displayPrice, priceUnit } from "../lib/units";
 import { Data, Row } from "../lib/calc";
+export function contractLabel(c: Row) {
+  return [
+    c.provider,
+    c.name,
+    c.customerNumber && "Kundennr. " + c.customerNumber,
+    c.number && "Vertragsnr. " + c.number,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 export const media = ["Strom", "Gas", "Wasser"];
 export const labels: Row = {
   meters: "Zähler",
@@ -66,7 +76,8 @@ export const fields: Record<string, Field[]> = {
     meter,
     name,
     ["provider", "Versorger"],
-    number,
+    ["customerNumber", "Kundennummer (optional)"],
+    ["number", "Vertragsnummer (optional)"],
     start,
     ["end", "Ende (optional, einschließlich)", "date", ""],
   ],
@@ -152,9 +163,7 @@ export function Fields({
             <div key={key}>
               <input type="hidden" name={key} value={initial.contract} />
               <small>Vertrag</small>
-              <div>
-                {linked?.name} · {linked?.number}
-              </div>
+              <div>{linked && contractLabel(linked)}</div>
             </div>
           );
         }
@@ -195,14 +204,20 @@ export function Fields({
                 <option value="">Bitte auswählen</option>
                 {db[type].map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.name} · {r.number}
+                    {type === "contracts"
+                      ? contractLabel(r)
+                      : r.name + " · " + r.number}
                   </option>
                 ))}
               </select>
             ) : (
               <input
                 required={
-                  key !== "note" && !(k === "contracts" && key === "end")
+                  key !== "note" &&
+                  !(
+                    k === "contracts" &&
+                    ["end", "number", "customerNumber"].includes(key)
+                  )
                 }
                 type={type}
                 name={key}

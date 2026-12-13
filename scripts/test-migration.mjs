@@ -17,12 +17,15 @@ old.exec(schema);
 old.exec(`
 INSERT INTO meters (id,medium,start,initial) VALUES(1,'Strom','2024-01-01','10'),(2,'Gas','2024-01-02','11');
 INSERT INTO readings (meter,date,value) VALUES(1,'2024-02-01','20');
-INSERT INTO contracts (id,meter,provider) VALUES(1,1,'A'),(2,2,'A');
+INSERT INTO contracts (id,meter,provider,number) VALUES(1,1,'A','0005-V'),(2,2,'A',NULL);
 INSERT INTO invoices (contract,number,total) VALUES(1,'ALT','12.34');
 `);
 old.close();
 const db = open();
-assert.equal(db.prepare("PRAGMA user_version").get().user_version, 2);
+assert.equal(db.prepare("PRAGMA user_version").get().user_version, 3);
+const previous = snapshot().contracts.find((c) => c.id === 1);
+assert.equal(previous.number, "0005-V");
+assert.equal(previous.customerNumber, null);
 assert.equal(snapshot().meters[0].multiplier, "1");
 assert.equal(snapshot().meters[0].allocation, "Linear");
 assert.equal(snapshot().invoices[0].total, "12.34");
@@ -93,5 +96,5 @@ assert.equal(restored.prepare("SELECT count(*) n FROM positions").get().n, 1);
 assert.equal(restored.prepare("SELECT count(*) n FROM invoices").get().n, 3);
 restored.close();
 console.log(
-  "Migration, Sammelrechnung, Transaktionsabbruch und Sicherung Schema 2 geprüft",
+  "Migration, Sammelrechnung, Transaktionsabbruch und Sicherung Schema 3 geprüft",
 );

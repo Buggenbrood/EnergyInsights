@@ -231,7 +231,8 @@ Strom 20,00 0% 0,00 20,00</pre>`);
   await p.locator("[name=meter]").selectOption("1");
   await fill("name", "Flex");
   await fill("provider", "Test");
-  await fill("number", "Zwei");
+  await expect(p.getByLabel("Kundennummer (optional)")).toHaveValue("");
+  await expect(p.getByLabel("Vertragsnummer (optional)")).toHaveValue("");
   await fill("start", dates.end);
   await expect(p.locator("dialog [role=alert]")).toContainText("Basis");
   await expect(p.getByRole("button", { name: "Speichern" })).toBeDisabled();
@@ -244,7 +245,7 @@ Strom 20,00 0% 0,00 20,00</pre>`);
   const openContract = {
     meter: 1,
     name: "Doppelt",
-    number: "Drei",
+
     provider: "Andere",
     start: "2024-04-01",
   };
@@ -267,6 +268,8 @@ Strom 20,00 0% 0,00 20,00</pre>`);
   ).toBeTruthy();
   await click("Bearbeiten");
   await expect(p.locator("[name=end]")).toHaveValue("");
+  await fill("customerNumber", "00123-A");
+  await fill("number", "0007-B");
   await fill("end", "2024-03-31");
   await click("Speichern");
   await expect(p.locator("dialog")).toHaveCount(0);
@@ -276,6 +279,8 @@ Strom 20,00 0% 0,00 20,00</pre>`);
   await expect(p.locator("main")).toContainText(
     "Doppelt · ab 01.04.2024 · unbefristet",
   );
+  await expect(p.locator("main")).toContainText("Kundennummer · 00123-A");
+  await expect(p.locator("main")).toContainText("Vertragsnummer · 0007-B");
   console.log("OK", dir);
 } finally {
   await browser?.close();

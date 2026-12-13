@@ -12,7 +12,7 @@ import {
 } from "../lib/billing";
 import { duration, periodDays } from "../lib/units";
 import { readBill } from "../lib/invoice-pdf";
-import { media, today } from "./forms";
+import { contractLabel, media, today } from "./forms";
 
 const money = (n: D.Value) => new D(n).toFixed(2).replace(".", ",") + " €";
 const qty = (n: D.Value) =>
@@ -275,7 +275,7 @@ export function BillEditor({
                       <option value="">Bitte zuordnen</option>
                       {contracts.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.provider} · {c.name} · {c.number}
+                          {contractLabel(c)}
                         </option>
                       ))}
                     </select>
@@ -436,7 +436,7 @@ export function BillEditor({
                   {planOnly
                     ? db.contracts.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name} · {c.number}
+                          {contractLabel(c)}
                         </option>
                       ))
                     : draft.items.map((item, j) => (

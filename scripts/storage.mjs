@@ -7,7 +7,7 @@ const root = "data/backups/",
 const [action, id] = process.argv.slice(2);
 function check(db) {
   if (
-    ![1, 2].includes(db.prepare("pragma user_version").get().user_version) ||
+    ![1, 2, 3].includes(db.prepare("pragma user_version").get().user_version) ||
     db.prepare("pragma integrity_check").get().integrity_check !== "ok" ||
     db.prepare("pragma foreign_key_check").get()
   )
@@ -56,7 +56,7 @@ else if (
   const file = root + id + ".sqlite",
     meta = JSON.parse(readFileSync(file + ".json", "utf8"));
   if (
-    ![1, 2].includes(meta.schema) ||
+    ![1, 2, 3].includes(meta.schema) ||
     meta.name !== id ||
     signature(file) !== meta.hmac
   )

@@ -40,7 +40,7 @@ run("restore", id);
 const copy = new DatabaseSync(live);
 assert.equal(copy.prepare("SELECT hex(body) AS h FROM sample").get().h, "FF00");
 assert.equal(copy.prepare("SELECT * FROM sessions").get(), undefined);
-copy.exec("PRAGMA user_version=3");
+copy.exec("PRAGMA user_version=4");
 copy.close();
 run("rollback", id);
 const rolled = new DatabaseSync(live);

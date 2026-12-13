@@ -32,7 +32,7 @@ import {
   House,
 } from "lucide-react";
 import { calculate, day, iso, series, Data, Row } from "../lib/calc";
-import { media, labels, Fields, fields, today } from "./forms";
+import { contractLabel, media, labels, Fields, fields, today } from "./forms";
 import D from "decimal.js";
 const pages = [
   "Dashboard",
@@ -371,9 +371,19 @@ export default function App() {
           {r.start && r.end && (
             <small>{duration(periodDays(r.start, r.end))}</small>
           )}
-          <p>
-            {m?.name} · {r.number || r.status || "Tarif"} {r.provider} {r.note}
-          </p>
+          {k === "contracts" ? (
+            <>
+              <p>
+                {m?.name} · {r.provider}
+              </p>
+              {r.customerNumber && <p>Kundennummer · {r.customerNumber}</p>}
+              {r.number && <p>Vertragsnummer · {r.number}</p>}
+            </>
+          ) : (
+            <p>
+              {m?.name} · {r.status || "Tarif"} {r.note}
+            </p>
+          )}
           {k === "contracts" &&
             add("tariffs", { contract: r.id, start: r.start, end: r.end })}
           {k === "tariffs" && (
@@ -903,7 +913,7 @@ export default function App() {
               </label>
             </article>
             <article>
-              <h3>EnergyMonitor {appVersion} · SQLite Schema 2</h3>
+              <h3>EnergyMonitor {appVersion} · SQLite Schema 3</h3>
               <p>
                 {db.meters.length} Zähler · {db.readings.length} Ablesungen ·{" "}
                 {db.contracts.length} Verträge
@@ -979,7 +989,9 @@ export default function App() {
                         <option value="">Ohne Zuordnung</option>
                         {db[k + "s"].map((r) => (
                           <option key={r.id} value={r.id}>
-                            {r.name} {r.number}
+                            {k === "contract"
+                              ? contractLabel(r)
+                              : [r.name, r.number].filter(Boolean).join(" · ")}
                           </option>
                         ))}
                       </select>
@@ -1005,9 +1017,12 @@ export default function App() {
                   <p>
                     {r.category} · {r.stamp} UTC{" "}
                     {["meter", "contract", "invoice"]
-                      .map(
-                        (k) => db[k + "s"].find((v) => v.id === r[k])?.number,
-                      )
+                      .map((k) => {
+                        const linked = db[k + "s"].find((v) => v.id === r[k]);
+                        return k === "contract" && linked
+                          ? contractLabel(linked)
+                          : linked?.number;
+                      })
                       .filter(Boolean)
                       .join(" · ")}
                   </p>

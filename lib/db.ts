@@ -32,7 +32,12 @@ export function open() {
       );
       PRAGMA user_version=2;
       COMMIT;`);
-  if (db.prepare("pragma user_version").get()?.user_version !== 2)
+  if (db.prepare("pragma user_version").get()?.user_version === 2)
+    db.exec(`BEGIN IMMEDIATE;
+      ALTER TABLE contracts ADD COLUMN customerNumber TEXT;
+      PRAGMA user_version=3;
+      COMMIT;`);
+  if (db.prepare("pragma user_version").get()?.user_version !== 3)
     throw Error();
   db.exec(
     "CREATE TABLE IF NOT EXISTS documents(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT,category TEXT,meter INTEGER REFERENCES meters,contract INTEGER REFERENCES contracts,invoice INTEGER REFERENCES invoices,body BLOB,stamp TEXT DEFAULT CURRENT_TIMESTAMP)",
@@ -50,6 +55,12 @@ const str = z.string().trim().min(1).max(150),
   start = date,
   end = date,
   number = str,
+  optionalReference = z
+    .string()
+    .trim()
+    .max(150)
+    .nullish()
+    .transform((v) => v || null),
   name = str;
 export const household = z.object({
   name,
@@ -96,7 +107,8 @@ const models = {
       .or(z.literal(""))
       .nullish()
       .transform((v) => v || null),
-    number,
+    number: optionalReference,
+    customerNumber: optionalReference,
   }),
   tariffs: z.object({
     contract,

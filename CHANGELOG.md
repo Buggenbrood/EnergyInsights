@@ -1,5 +1,6 @@
 # Entwicklungsstand 0.2.0-alpha
 
+- Verträge haben getrennte optionale Felder für Kunden- und Vertragsnummer. Das bisherige Feld „Nummer“ bleibt als Vertragsnummer erhalten (Schema 3).
 - Gemeinsame Rechnung über mehrere Verträge mit eigenen Zeiträumen, Positionsvergleich und Summen.
 - Lokale PDF-Vorschau für unterstützte Textrechnungen. Optionaler Import einzelner Fälligkeiten als Zahlungsplan.
 - Zählwerksfaktor, Kennzeichnung maschineller Schätzungen und optionale saisonale Gasverteilung.
